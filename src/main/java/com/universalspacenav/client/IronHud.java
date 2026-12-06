@@ -51,14 +51,14 @@ public final class IronHud {
     private static final int TR = 14;
     private static final int TN = TR * 2 + 1;
 
-    private static final int KIND_HOSTILE = 0;
-    private static final int KIND_PLAYER = 1;
-    private static final int KIND_LIFE = 2;
-    private static final int KIND_NEUTRAL = 3;
-    private static final int KIND_ALLY = 4;
+    static final int KIND_HOSTILE = 0;
+    static final int KIND_PLAYER = 1;
+    static final int KIND_LIFE = 2;
+    static final int KIND_NEUTRAL = 3;
+    static final int KIND_ALLY = 4;
     private static boolean failed;
 
-    private static final class Blip {
+    static final class Blip {
         final LivingEntity e;
         final int kind;
         double dist;
@@ -71,7 +71,7 @@ public final class IronHud {
         }
     }
 
-    private static final List<Blip> BLIPS = new ArrayList<>();
+    static final List<Blip> BLIPS = new ArrayList<>();
     private static long lastScan = Long.MIN_VALUE;
     private static long lastTerrain = Long.MIN_VALUE;
     private static final float[] TERRAIN_DH = new float[TN * TN];
@@ -114,7 +114,7 @@ public final class IronHud {
         return override == 0 ? "AUTO" : IronHudExtras.Mode.values()[override - 1].label;
     }
 
-    private static int kindColor(int kind) {
+    static int kindColor(int kind) {
         return kind == KIND_HOSTILE ? RED : kind == KIND_PLAYER ? WHITE : kind == KIND_NEUTRAL ? YELLOW
                 : kind == KIND_ALLY ? ALLY : GREEN;
     }
@@ -139,7 +139,7 @@ public final class IronHud {
             return;
         }
         try {
-            draw(g, mc, p, level);
+            draw(g, mc, p, level, dt.getGameTimeDeltaPartialTick(false));
         } catch (Throwable t) {
             // never let a HUD bug crash the game: switch the HUD off for this session
             failed = true;
@@ -147,7 +147,9 @@ public final class IronHud {
         }
     }
 
-    private static void draw(GuiGraphics g, Minecraft mc, LocalPlayer p, ClientLevel level) {
+    private static void draw(GuiGraphics g, Minecraft mc, LocalPlayer p, ClientLevel level, float pt) {
+        var cfg = UsnConfig.CLIENT;
+        opacity = cfg.ironHudOpacity.get().floatValue();
         Font font = mc.font;
         int w = g.guiWidth();
         int h = g.guiHeight();
@@ -180,48 +182,63 @@ public final class IronHud {
 
         IronHudExtras.update(mc, p, level, now, mode, energy, hostilesNear, true);
 
+        IronHudWorld.damageTick(p, now);
+
         frame(g, w, h, col, now);
-        compass(g, font, w, col, p, mode, override);
+        if (cfg.modCompass.get()) compass(g, font, w, col, p, level, mode, override);
+
+        // targeting brackets, waypoint markers and the damage arc sit over the world
+        if (cfg.modBrackets.get()) IronHudWorld.brackets(g, font, mc, w, h, col, pt, target, now);
+        if (cfg.modWaypoints.get()) IronHudWorld.markers(g, font, mc, level, p, w, h);
+        if (cfg.modDamageDirection.get()) IronHudWorld.damageArc(g, font, w, h, now);
 
         // radar: bottom left
-        g.pose().pushPose();
-        g.pose().translate(18, h - 18, 0);
-        g.pose().scale(s, s, 1);
-        radar(g, font, col, p, now, hostiles, life, players);
-        g.pose().popPose();
+        if (cfg.modRadar.get()) {
+            g.pose().pushPose();
+            g.pose().translate(18 + cfg.radarX.get(), h - 18 + cfg.radarY.get(), 0);
+            g.pose().scale(s, s, 1);
+            radar(g, font, col, p, now, hostiles, life, players);
+            g.pose().popPose();
+        }
 
         // suit diagnostics and mode readouts: top left
-        g.pose().pushPose();
-        g.pose().translate(18, 40, 0);
-        g.pose().scale(s, s, 1);
-        IronHudExtras.renderLeft(g, font, col, p, level, mode, energy);
-        g.pose().popPose();
+        if (cfg.modDiagnostics.get()) {
+            g.pose().pushPose();
+            g.pose().translate(18 + cfg.leftX.get(), 40 + cfg.leftY.get(), 0);
+            g.pose().scale(s, s, 1);
+            IronHudExtras.renderLeft(g, font, col, p, level, mode, energy);
+            g.pose().popPose();
+        }
 
         // right column
-        g.pose().pushPose();
-        g.pose().translate(w - 18, 40, 0);
-        g.pose().scale(s, s, 1);
-        boolean fighting = mode == IronHudExtras.Mode.COMBAT
-                || (mode == IronHudExtras.Mode.EMERGENCY && hostiles > 0);
-        if (fighting) {
-            threats(g, font, col, hostiles, life, players, pulse);
-            if (target != null) targetLock(g, font, col, p, target, pulse);
-        } else if (mode == IronHudExtras.Mode.STEALTH) {
-            threats(g, font, col, hostiles, life, players, pulse);
-        } else {
-            survey(g, font, col, p, level, hostiles, life, players);
+        if (cfg.modSidePanel.get()) {
+            g.pose().pushPose();
+            g.pose().translate(w - 18 + cfg.rightX.get(), 40 + cfg.rightY.get(), 0);
+            g.pose().scale(s, s, 1);
+            boolean fighting = mode == IronHudExtras.Mode.COMBAT
+                    || (mode == IronHudExtras.Mode.EMERGENCY && hostiles > 0);
+            if (fighting) {
+                threats(g, font, col, hostiles, life, players, pulse);
+                if (target != null) targetLock(g, font, col, p, target, pulse);
+            } else if (mode == IronHudExtras.Mode.STEALTH) {
+                threats(g, font, col, hostiles, life, players, pulse);
+            } else {
+                survey(g, font, col, p, level, hostiles, life, players);
+            }
+            g.pose().popPose();
         }
-        g.pose().popPose();
 
         // terrain scan: bottom right
-        if (UsnConfig.CLIENT.ironHudTerrain.get() && mode != IronHudExtras.Mode.STEALTH) {
+        if (cfg.ironHudTerrain.get() && mode != IronHudExtras.Mode.STEALTH) {
             terrain(mc, g, font, col, p, level);
         }
 
-        if (mode == IronHudExtras.Mode.FLIGHT) IronHudExtras.renderHorizon(g, font, col, w, h, p);
-        IronHudExtras.renderWarnings(g, font, w, now, p, energy, mode);
+        if (mode == IronHudExtras.Mode.FLIGHT && cfg.modHorizon.get()) {
+            IronHudExtras.renderHorizon(g, font, col, w, h, p);
+        }
+        if (cfg.modWarnings.get()) IronHudExtras.renderWarnings(g, font, w, now, p, energy, mode);
         IronHudExtras.renderAssistant(g, font, w, h, col, now);
-        status(g, font, w, h, col, p, level);
+        if (cfg.modStatus.get()) status(g, font, w, h, col, p, level);
         IronHudExtras.renderBoot(g, font, w, h, col, now);
     }
 
@@ -269,8 +286,11 @@ public final class IronHud {
 
     // ------------------------------------------------------------------ drawing helpers
 
+    /** Overall HUD opacity (config), set at the start of every frame. */
+    private static float opacity = 1.0F;
+
     static int argb(int rgb, int a) {
-        return (Mth.clamp(a, 0, 255) << 24) | (rgb & 0xFFFFFF);
+        return (Mth.clamp(Math.round(a * opacity), 0, 255) << 24) | (rgb & 0xFFFFFF);
     }
 
     static int scale(int rgb, float f) {
@@ -363,7 +383,7 @@ public final class IronHud {
         g.fill(0, sy + 1, w, sy + 2, argb(col, 10));
     }
 
-    private static void compass(GuiGraphics g, Font font, int w, int col, LocalPlayer p, IronHudExtras.Mode mode, int override) {
+    private static void compass(GuiGraphics g, Font font, int w, int col, LocalPlayer p, ClientLevel level, IronHudExtras.Mode mode, int override) {
         int cx = w / 2;
         int top = 14;
         int c = argb(col, 230);
@@ -393,6 +413,9 @@ public final class IronHud {
                 int lc = (deg == 0) ? argb(RED, a) : argb(col, a);
                 text(g, font, lab, x - font.width(lab) / 2, top - 2, lc);
             }
+        }
+        if (UsnConfig.CLIENT.modWaypoints.get()) {
+            IronHudWorld.compassMarkers(g, font, level, p, cx, top, bearing, ppd, col);
         }
         // centre caret and bearing readout
         g.fill(cx - 1, top + 18, cx + 2, top + 19, c);
@@ -523,7 +546,7 @@ public final class IronHud {
         int h = g.guiHeight();
 
         g.pose().pushPose();
-        g.pose().translate(w - 18 - panelW * s, h - 18, 0);
+        g.pose().translate(w - 18 - panelW * s + UsnConfig.CLIENT.terrainX.get(), h - 18 + UsnConfig.CLIENT.terrainY.get(), 0);
         g.pose().scale(s, s, 1);
 
         int cx0 = panelW / 2;

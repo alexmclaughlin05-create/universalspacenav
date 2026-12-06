@@ -168,6 +168,25 @@ public final class UsnConfig {
         public final ModConfigSpec.BooleanValue ironHudJarvis;
         public final ModConfigSpec.ConfigValue<String> ironHudAssistant;
         public final ModConfigSpec.ConfigValue<String> ironHudCall;
+        public final ModConfigSpec.DoubleValue ironHudOpacity;
+        public final ModConfigSpec.BooleanValue modRadar;
+        public final ModConfigSpec.BooleanValue modDiagnostics;
+        public final ModConfigSpec.BooleanValue modSidePanel;
+        public final ModConfigSpec.BooleanValue modCompass;
+        public final ModConfigSpec.BooleanValue modWarnings;
+        public final ModConfigSpec.BooleanValue modBrackets;
+        public final ModConfigSpec.BooleanValue modHorizon;
+        public final ModConfigSpec.BooleanValue modStatus;
+        public final ModConfigSpec.BooleanValue modWaypoints;
+        public final ModConfigSpec.BooleanValue modDamageDirection;
+        public final ModConfigSpec.IntValue radarX;
+        public final ModConfigSpec.IntValue radarY;
+        public final ModConfigSpec.IntValue leftX;
+        public final ModConfigSpec.IntValue leftY;
+        public final ModConfigSpec.IntValue rightX;
+        public final ModConfigSpec.IntValue rightY;
+        public final ModConfigSpec.IntValue terrainX;
+        public final ModConfigSpec.IntValue terrainY;
 
         Client(ModConfigSpec.Builder b) {
             b.push("ironhud");
@@ -184,6 +203,31 @@ public final class UsnConfig {
             ironHudAssistant = b.comment("Name of the onboard assistant, for example J.A.R.V.I.S. or F.R.I.D.A.Y.")
                     .define("assistantName", "J.A.R.V.I.S.");
             ironHudCall = b.comment("What the assistant calls you.").define("assistantCallsYou", "sir");
+            ironHudOpacity = b.comment("How solid the HUD is (1.0 = fully visible, 0.3 = very faint).")
+                    .defineInRange("opacity", 1.0D, 0.2D, 1.0D);
+            b.push("modules");
+            modRadar = b.comment("Radar disc (bottom left).").define("radar", true);
+            modDiagnostics = b.comment("Suit name, armor integrity and mode readouts (top left).").define("diagnostics", true);
+            modSidePanel = b.comment("Threat list, target lock and survey (top right).").define("sidePanel", true);
+            modCompass = b.comment("Compass strip and mode label (top centre).").define("compass", true);
+            modWarnings = b.comment("Flashing warnings.").define("warnings", true);
+            modBrackets = b.comment("Targeting brackets drawn over creatures in the world.").define("targetBrackets", true);
+            modHorizon = b.comment("Artificial horizon in flight mode.").define("horizon", true);
+            modStatus = b.comment("Energy bar, altitude, speed, integrity and coordinates (bottom centre).").define("status", true);
+            modWaypoints = b.comment("Waypoint markers in the world and on the compass.").define("waypoints", true);
+            modDamageDirection = b.comment("Red arc showing where damage came from.").define("damageDirection", true);
+            b.pop();
+            b.push("positions");
+            b.comment("Pixel offsets from each panel's default corner. Positive x moves right, positive y moves down.");
+            radarX = b.defineInRange("radarX", 0, -3000, 3000);
+            radarY = b.defineInRange("radarY", 0, -3000, 3000);
+            leftX = b.defineInRange("leftX", 0, -3000, 3000);
+            leftY = b.defineInRange("leftY", 0, -3000, 3000);
+            rightX = b.defineInRange("rightX", 0, -3000, 3000);
+            rightY = b.defineInRange("rightY", 0, -3000, 3000);
+            terrainX = b.defineInRange("terrainX", 0, -3000, 3000);
+            terrainY = b.defineInRange("terrainY", 0, -3000, 3000);
+            b.pop();
             b.pop();
             b.push("hud");
             hudEnabled = b.comment("Show the navigation HUD.").define("enabled", true);

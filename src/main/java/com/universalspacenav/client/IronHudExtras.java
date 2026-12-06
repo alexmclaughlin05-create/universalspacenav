@@ -458,6 +458,10 @@ final class IronHudExtras {
             }
         }
 
+        for (String[] r : IronHudWorld.rows(p, level, hSpeed)) {
+            y = row(g, font, col, r[0], r[1], y);
+        }
+
         // last death location
         var death = p.getLastDeathLocation();
         if (death.isPresent() && death.get().dimension().equals(level.dimension())) {

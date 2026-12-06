@@ -27,6 +27,9 @@ public final class ClientEvents {
     public static final KeyMapping IRON_MODE = new KeyMapping("key.universalspacenav.iron_mode",
             InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_UNKNOWN, CATEGORY);
 
+    public static final KeyMapping ADD_WAYPOINT = new KeyMapping("key.universalspacenav.add_waypoint",
+            InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_UNKNOWN, CATEGORY);
+
     private ClientEvents() {
     }
 
@@ -37,6 +40,7 @@ public final class ClientEvents {
             e.register(MENU);
             e.register(TOGGLE_HUD);
             e.register(IRON_MODE);
+            e.register(ADD_WAYPOINT);
         }
 
         @SubscribeEvent
@@ -54,6 +58,9 @@ public final class ClientEvents {
             if (mc.player == null) return;
             while (MENU.consumeClick()) {
                 if (mc.screen == null) mc.setScreen(new SpaceScreen());
+            }
+            while (ADD_WAYPOINT.consumeClick()) {
+                mc.player.displayClientMessage(Component.literal(IronHudWorld.addHere("")), true);
             }
             while (IRON_MODE.consumeClick()) {
                 mc.player.displayClientMessage(Component.literal("Scanner HUD mode: " + IronHud.cycleMode()), true);
