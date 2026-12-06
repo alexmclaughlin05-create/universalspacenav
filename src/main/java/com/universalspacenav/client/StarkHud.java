@@ -103,27 +103,31 @@ final class StarkHud {
         g.fill(x1, y1, x2, y2 + 1, a(col, alpha));
     }
 
-    /** Projected holographic panel: cut corners, thin glowing outline, see-through body. */
+    /** Pack panel: dark backing, then the 9-slice frame tinted with the mode colour. */
     static void panel(GuiGraphics g, int x, int y, int w, int h, int col, int c) {
-        float ch = Math.max(8f, c * 1.8f);
-        float[] xs = {x + ch, x + w, x + w, x + w - ch, x, x};
-        float[] ys = {y, y, y + h - ch, y + h, y + h, y + ch};
-        int bright = a(col, 235);
-        int mid = a(col, 150);
-        int dim = a(col, 70);
-        HudGfx.begin(g);
-        HudGfx.fan(xs, ys, a(0x041626, 70), a(0x020C16, 26));
-        HudGfx.glowLine(xs[0], ys[0], xs[1], ys[1], 1.2f, bright, dim);
-        HudGfx.glowLine(xs[1], ys[1], xs[2], ys[2], 1.0f, dim, dim);
-        HudGfx.glowLine(xs[2], ys[2], xs[3], ys[3], 1.2f, mid, bright);
-        HudGfx.glowLine(xs[3], ys[3], xs[4], ys[4], 1.0f, bright, mid);
-        HudGfx.glowLine(xs[4], ys[4], xs[5], ys[5], 1.2f, mid, bright);
-        HudGfx.glowLine(xs[5], ys[5], xs[0], ys[0], 1.4f, bright, bright);
-        // accent ticks on the cut corners
-        HudGfx.line(xs[0] + 5, ys[0] + 3.2f, xs[0] + 22, ys[0] + 3.2f, 1.6f, a(col, 255));
-        HudGfx.line(xs[3] - 22, ys[3] - 3.2f, xs[3] - 5, ys[3] - 3.2f, 1.6f, a(col, 255));
-        HudGfx.line(x + 3.2f, ys[5] + 6, x + 3.2f, ys[5] + 20, 1.6f, a(col, 255));
-        HudGfx.end();
+        float inset = Math.min(16f, Math.min(w, h) / 3f);
+        g.fill(x + 3, y + 3, x + w - 3, y + h - 3, a(0x03101C, 120));
+        HudTex.nine(g, x, y, w, h, inset, col, 0.95f);
+    }
+
+    static String tex(String n) {
+        return n;
+    }
+
+    /** Manifest tint for a HUD mode (exploration cyan, combat red, warning amber, space violet, water teal, critical red). */
+    static int modeTint(IronHudExtras.Mode m) {
+        return switch (m) {
+            case COMBAT -> 0xFF5148;
+            case MINING -> 0xFFB547;
+            case SPACE -> 0xB58CFF;
+            case UNDERWATER, STEALTH -> 0x39E6CF;
+            case EMERGENCY -> 0xFF3030;
+            default -> 0x48DFFF;
+        };
+    }
+
+    private static void icon(GuiGraphics g, String name, float x, float y, float size, int col, float alpha) {
+        HudTex.draw(g, "icon_" + name, x, y, size, size, col, alpha);
     }
 
     /** One armour plate: translucent fill, glowing edge. mirror = the same plate on the other side of the body. */
@@ -148,14 +152,15 @@ final class StarkHud {
         g.fill(x, y + 11, x + 26, y + 12, a(col, 255));
     }
 
+    /** Segmented bar from the pack's energy_segment textures; a half-full segment is drawn at half strength. */
     private static void seg(GuiGraphics g, int x, int y, int w, int h, int n, float frac, int col) {
-        int gap = 2;
-        int sw = (w - gap * (n - 1)) / n;
+        float sw = w / (float) n;
+        float sh = Math.min(h, sw * 0.5f);
         for (int i = 0; i < n; i++) {
-            int sx = x + i * (sw + gap);
             float local = Mth.clamp(frac * n - i, 0f, 1f);
-            g.fill(sx, y, sx + sw, y + h, a(col, 40));
-            if (local > 0f) g.fill(sx, y, sx + Math.max(1, Math.round(sw * local)), y + h, a(col, 235));
+            float sx = x + i * sw;
+            HudTex.draw(g, "energy_segment_empty", sx, y, sw, sh, col, 0.55f);
+            if (local > 0.02f) HudTex.draw(g, "energy_segment_filled", sx, y, sw, sh, col, 0.35f + 0.65f * local);
         }
     }
 
@@ -244,8 +249,9 @@ final class StarkHud {
         k = Mth.clamp(Math.min(W / 960f, H / 540f) * cfg.ironHudScale.get().floatValue(), 0.55f, 2.0f);
 
         // colour and mode transitions
-        if (colCur < 0) colCur = targetCol;
-        colCur = mixCol(colCur, targetCol, 1f - (float) Math.exp(-dt * 6f));
+        int want = modeTint(mode);
+        if (colCur < 0) colCur = want;
+        colCur = mixCol(colCur, want, 1f - (float) Math.exp(-dt * 6f));
         int col = colCur;
         if (modeNow != mode) {
             modePrev = modeNow;
@@ -260,7 +266,7 @@ final class StarkHud {
         healthSm = sm(healthSm, Mth.clamp(p.getHealth() / Math.max(1f, p.getMaxHealth()), 0f, 1f), 5f);
         trackEta(now, energy);
 
-        if (cfg.helmetBorder.get()) IronHudStyle.visor(g, W, H, cfg.borderColor.get(), now);
+        if (cfg.helmetBorder.get()) IronHudStyle.visor(g, W, H, col, now);
 
         float ct = IronCollision.tti();
         if (ct >= 0f && ct < 1.2f) {
@@ -272,7 +278,7 @@ final class StarkHud {
 
         if (cfg.modHorizon.get()) safe(g, "attitude", () -> attitude(g, font, col, p, mode, now));
         int idx = 0;
-        if (cfg.modJarvis.get() && begin(g, "jarvis", idx++, -1, -1, 200, 92, 8, 8, el)) {
+        if (cfg.modJarvis.get() && begin(g, "jarvis", idx++, -1, -1, 200, 92, 14, 14, el)) {
             safe(g, "jarvis", () -> jarvis(g, font, col, p, now, energy, mode));
             end(g);
         }
@@ -280,20 +286,20 @@ final class StarkHud {
             safe(g, "compass", () -> compass(g, font, col, p, level, mode, override, now));
             end(g);
         }
-        if (cfg.modInfo.get() && begin(g, "info", idx++, 1, -1, 190, 66, 8, 8, el)) {
+        if (cfg.modInfo.get() && begin(g, "info", idx++, 1, -1, 190, 66, 14, 14, el)) {
             safe(g, "info", () -> info(g, font, col, p, level));
             end(g);
         }
-        if (cfg.modDiagnostics.get() && begin(g, "diagnostics", idx++, -1, -1, 190, 164, 8, 106, el)) {
+        if (cfg.modDiagnostics.get() && begin(g, "diagnostics", idx++, -1, -1, 190, 164, 14, 108, el)) {
             safe(g, "diagnostics", () -> diagnostics(g, font, col, p, now));
             end(g);
         }
-        if (cfg.modRadar.get() && begin(g, "radar", idx++, -1, 1, 190, 104, 8, 162, el)) {
+        if (cfg.modRadar.get() && begin(g, "radar", idx++, -1, 1, 190, 104, 14, 162, el)) {
             safe(g, "radar", () -> radar(g, font, col, p, now));
             end(g);
         }
         if (cfg.ironHudTerrain.get() && mode != IronHudExtras.Mode.STEALTH
-                && begin(g, "terrain", idx++, -1, 1, 190, 76, 8, 80, el)) {
+                && begin(g, "terrain", idx++, -1, 1, 190, 76, 14, 86, el)) {
             safe(g, "terrain", () -> {
                 panel(g, 0, 0, 190, 76, col, 6);
                 push(g);
@@ -304,7 +310,7 @@ final class StarkHud {
             });
             end(g);
         }
-        if (cfg.modEnvironment.get() && begin(g, "environment", idx++, -1, 1, 190, 66, 8, 8, el)) {
+        if (cfg.modEnvironment.get() && begin(g, "environment", idx++, -1, 1, 190, 66, 14, 14, el)) {
             safe(g, "environment", () -> environment(g, font, col, p, level, mode));
             end(g);
         }
@@ -313,15 +319,15 @@ final class StarkHud {
             end(g);
         }
         boolean side = cfg.modSidePanel.get();
-        if (side && cfg.modTarget.get() && begin(g, "target", idx++, 1, -1, 190, 112, 8, 80, el)) {
+        if (side && cfg.modTarget.get() && begin(g, "target", idx++, 1, -1, 190, 112, 14, 86, el)) {
             safe(g, "targetLock", () -> targetLock(g, font, col, p, level, target, now));
             end(g);
         }
-        if (side && cfg.modWeapons.get() && begin(g, "weapons", idx++, 1, -1, 190, 112, 8, 198, el)) {
+        if (side && cfg.modWeapons.get() && begin(g, "weapons", idx++, 1, -1, 190, 112, 14, 204, el)) {
             safe(g, "weapons", () -> weapons(g, font, col, p, now));
             end(g);
         }
-        if (cfg.modScanner.get() && begin(g, "scanner", idx, 1, 1, 190, 92, 8, 8, el)) {
+        if (cfg.modScanner.get() && begin(g, "scanner", idx, 1, 1, 190, 92, 14, 14, el)) {
             safe(g, "scanner", () -> scanner(g, font, col, p, level));
             end(g);
         }
@@ -336,31 +342,20 @@ final class StarkHud {
     private static void jarvis(GuiGraphics g, Font f, int col, LocalPlayer p, long now, float energy,
             IronHudExtras.Mode mode) {
         panel(g, 0, 0, 200, 92, col, 8);
-        // arc reactor icon
-        int cx = 26, cy = 24;
         float pulse = 0.6f + 0.4f * Mth.sin(now * 0.004f);
-        IronHud.ellipse(g, cx, cy, 17, 17, a(col, 230), 70);
-        IronHud.ellipse(g, cx, cy, 14, 14, a(col, 120), 56);
-        for (int i = 0; i < 10; i++) {
-            double an = (now * 0.0008) + i * Math.PI / 5;
-            int x = cx + (int) Math.round(Math.cos(an) * 12);
-            int y = cy + (int) Math.round(Math.sin(an) * 12);
-            g.fill(x - 1, y - 1, x + 1, y + 1, a(col, 200));
-        }
-        triangle(g, cx, cy + 2, 7, a(WHITE, (int) (255 * pulse)));
+        icon(g, "jarvis", 12, 9, 32, col, 0.75f + 0.25f * pulse);
         scaled(g, f, "STARK INDUSTRIES", 52, 5, 0.8f, a(WHITE, 255), false);
         String name = UsnConfig.CLIENT.ironHudAssistant.get().toUpperCase(Locale.ROOT);
         scaled(g, f, name, 52, 15, 1.5f, a(col, 255), false);
-        // heartbeat line
-        int hx = 52, hy = 38;
-        for (int i = 0; i < 24; i++) {
-            double ph = now * 0.006 - i * 0.5;
-            int yo = (int) Math.round(Math.sin(ph) * (i % 8 == 3 ? 5 : 1.5));
-            g.fill(hx + i * 2, hy + yo, hx + i * 2 + 2, hy + yo + 1, a(col, 160));
-        }
+        // JARVIS waveform: the texture scrolls sideways and breathes with the voice level
+        float scroll = (now % 3200L) / 3200f;
+        float wx = 52, wy = 31, ww = 48, wh = 12;
+        float cut = scroll;
+        HudTex.drawUv(g, "jarvis_waveform", wx, wy, ww * (1f - cut), wh, cut, 1f, col, 0.75f);
+        HudTex.drawUv(g, "jarvis_waveform", wx + ww * (1f - cut), wy, ww * cut, wh, 0f, cut, col, 0.75f);
         boolean nominal = IronHudExtras.warningList(p, energy, mode).isEmpty();
-        txt(g, f, nominal ? "Systems Online" : "Attention Required", 104, 34, a(nominal ? col : RED, 255));
-        g.fill(8, 48, 192, 49, a(col, 90));
+        txt(g, f, nominal ? "Systems Online" : "Attention Required", 106, 34, a(nominal ? col : RED, 255));
+        g.fill(10, 48, 190, 49, a(col, 90));
         // log: new lines are typed out
         List<String[]> log = IronHudExtras.log(now);
         int shown = Math.min(log.size(), 4);
@@ -413,7 +408,8 @@ final class StarkHud {
             boolean major = deg % 15 == 0;
             boolean cardinal = deg % 45 == 0;
             int al = (int) (255 * (1f - Math.abs(d) / 70f));
-            g.fill(x, top + (cardinal ? 7 : major ? 11 : 13), x + 1, top + 17, a(col, al));
+            float th = cardinal ? 12f : major ? 9f : 6f;
+            HudTex.draw(g, "compass_tick", x - 2f, top + 18 - th, 4f, th, cardinal ? col : col, al / 255f);
             if (cardinal) {
                 String lab = switch (deg) {
                     case 0 -> "N";
@@ -429,9 +425,7 @@ final class StarkHud {
             }
         }
         if (UsnConfig.CLIENT.modWaypoints.get()) IronHudWorld.compassMarkers(g, f, level, p, cx, top, bearing, ppd, col);
-        g.fill(cx - 2, top + 18, cx + 3, top + 19, a(RED, 255));
-        g.fill(cx - 1, top + 19, cx + 2, top + 20, a(RED, 255));
-        g.fill(cx, top + 20, cx + 1, top + 21, a(RED, 255));
+        HudTex.draw(g, "heading_marker", cx - 6f, top + 17f, 12f, 12f, 0xFFFFFF, 1f);
 
         scaled(g, f, IronHudExtras.markLabel(p), cx, top + 26, 1.2f, a(WHITE, 255), true);
         // mode pill with a cross-fade when the mode changes
@@ -460,13 +454,11 @@ final class StarkHud {
         String phase = hour >= 5 && hour < 8 ? "Dawn" : hour >= 8 && hour < 17 ? "Day" : hour >= 17 && hour < 20 ? "Dusk" : "Night";
         String weather = level.isThundering() ? "Thunderstorm" : level.isRaining() ? "Rain" : "Clear";
         // small icons
-        g.fill(10, 8, 18, 16, a(col, 220));
-        g.fill(12, 10, 16, 14, a(0x000000, 200));
+        icon(g, "gravity", 8, 6, 12, col, 0.95f);
         txt(g, f, dim, 24, 8, a(WHITE, 255));
-        disc(g, 14, 27, 4, a(GOLD, 255));
+        icon(g, "time", 8, 21, 12, col, 0.95f);
         txt(g, f, String.format(Locale.ROOT, "%02d:%02d (%s)", hour, min, phase), 24, 23, a(WHITE, 255));
-        g.fill(10, 38, 20, 41, a(col, 200));
-        g.fill(12, 36, 17, 39, a(col, 200));
+        icon(g, "temperature", 8, 34, 12, col, 0.95f);
         txt(g, f, weather, 24, 36, a(WHITE, 255));
         BlockPos bp = p.blockPosition();
         txt(g, f, "X: " + bp.getX() + "  Y: " + bp.getY() + "  Z: " + bp.getZ(), 10, 51, a(col, 255));
@@ -487,40 +479,20 @@ final class StarkHud {
         energyBlock(g, f, col, now, 8, 118);
         int[] pc = new int[4];
         for (int i = 0; i < 4; i++) pc[i] = IronHudExtras.integrity(p.getItemBySlot(SLOTS[i]));
-        int cx = 36, y = 22;
-        int ch = a(partColor(pc[0], col), 230), cb = a(partColor(pc[1], col), 230), cl = a(partColor(pc[2], col), 230),
-                cf = a(partColor(pc[3], col), 230);
-        // armour silhouette: every plate is its own glowing polygon, coloured by that part's integrity
-        final float[][] helmet = {{-6, 0}, {6, 0}, {8, 6}, {7, 13}, {3, 17}, {-3, 17}, {-7, 13}, {-8, 6}};
-        final float[][] neck = {{-3, 17}, {3, 17}, {3, 20}, {-3, 20}};
-        final float[][] chest = {{-16, 20}, {16, 20}, {13, 36}, {8, 46}, {-8, 46}, {-13, 36}};
-        final float[][] waist = {{-8, 46}, {8, 46}, {10, 54}, {-10, 54}};
-        final float[][] pauldron = {{-20, 21}, {-14, 19}, {-15, 28}, {-21, 29}};
-        final float[][] upperArm = {{-21, 29}, {-15, 28}, {-14, 42}, {-20, 43}};
-        final float[][] foreArm = {{-20, 43}, {-14, 42}, {-14, 58}, {-19, 60}};
-        final float[][] hand = {{-19, 60}, {-14, 58}, {-14, 64}, {-18, 65}};
-        final float[][] thigh = {{-10, 54}, {-1, 54}, {-2, 72}, {-10, 72}};
-        final float[][] shin = {{-10, 72}, {-2, 72}, {-3, 88}, {-10, 88}};
-        final float[][] boot = {{-11, 88}, {-3, 88}, {-2, 94}, {-13, 94}};
-        HudGfx.begin(g);
-        plate(cx, y, helmet, ch, false);
-        plate(cx, y, neck, cb, false);
-        plate(cx, y, chest, cb, false);
-        plate(cx, y, waist, cb, false);
-        for (float[][] part : new float[][][] {pauldron, upperArm, foreArm, hand, thigh, shin, boot}) {
-            int pcol = part == thigh || part == shin ? cl : part == boot ? cf : cb;
-            plate(cx, y, part, pcol, false);
-            plate(cx, y, part, pcol, true);
+        // silhouette from the pack: dim body, then each armour region tinted by that part's durability
+        float sx = 6f, sy = 20f, sw = 64f, sh = 96f;
+        HudTex.draw(g, "suit_silhouette", sx, sy, sw, sh, col, 0.55f);
+        String[] parts = {"suit_helmet", "suit_chest", "suit_arms", "suit_legs", "suit_boots"};
+        int[] src = {0, 1, 1, 2, 3};
+        for (int i = 0; i < parts.length; i++) {
+            int v = pc[src[i]];
+            float al = v < 0 ? 0.25f + 0.25f * Mth.sin(now * 0.01f) : 0.95f;
+            HudTex.draw(g, parts[i], sx, sy, sw, sh, partColor(v, col), al);
         }
-        // visor slit and centre line
-        HudGfx.line(cx - 4.5f, y + 8, cx + 4.5f, y + 8, 1.4f, a(WHITE, 200));
-        HudGfx.line(cx, y + 20, cx, y + 46, 1.0f, a(col, 70));
-        float sy = y + (float) ((Math.sin(now * 0.002) * 0.5 + 0.5) * 94);
-        HudGfx.line(cx - 26, sy, cx + 26, sy, 1.2f, a(WHITE, 90), a(WHITE, 20));
+        float sweepY = sy + (float) ((Math.sin(now * 0.002) * 0.5 + 0.5) * sh);
+        HudGfx.begin(g);
+        HudGfx.line(sx + 4, sweepY, sx + sw - 4, sweepY, 1.2f, a(WHITE, 90), a(WHITE, 20));
         HudGfx.end();
-        // arc reactor
-        IronHud.ellipse(g, cx, y + 31, 5, 5, a(WHITE, 220), 18);
-        triangle(g, cx, y + 31, 3, a(WHITE, (int) (170 + 80 * Mth.sin(now * 0.005f))));
         // bars
         for (int i = 0; i < 4; i++) {
             float target = pc[i] < 0 ? 0f : pc[i] / 100f;
@@ -529,7 +501,7 @@ final class StarkHud {
             int rc = partColor(pc[i], col);
             txt(g, f, SLOT_NAMES[i], 78, ry, a(WHITE, 255));
             txtR(g, f, pc[i] < 0 ? "MISSING" : pc[i] + "%", 182, ry, a(rc, 255));
-            seg(g, 78, ry + 11, 104, 5, 10, armSm[i], rc);
+            seg(g, 78, ry + 10, 104, 9, 6, armSm[i], rc);
         }
     }
 
@@ -540,24 +512,8 @@ final class StarkHud {
         final int R = 42;
         int cx = 52, cy = 52;
         double range = UsnConfig.CLIENT.ironHudRange.get();
-        disc(g, cx, cy, R, a(0x02121C, 150));
-        IronHud.ellipse(g, cx, cy, R, R, a(col, 230), 120);
-        IronHud.ellipse(g, cx, cy, R * 2 / 3, R * 2 / 3, a(col, 110), 80);
-        IronHud.ellipse(g, cx, cy, R / 3, R / 3, a(col, 90), 48);
-        g.fill(cx - R, cy, cx + R + 1, cy + 1, a(col, 55));
-        g.fill(cx, cy - R, cx + 1, cy + R + 1, a(col, 55));
-        // sweep with a fading trail
-        double sweep = (now % 2600L) / 2600.0 * Math.PI * 2.0;
-        for (int i = 0; i < 14; i++) {
-            double an = sweep - i * 0.05;
-            IronHud.line(g, cx, cy, cx + (int) Math.round(Math.sin(an) * R), cy - (int) Math.round(Math.cos(an) * R),
-                    a(col, 140 - i * 9));
-        }
-        // viewing cone
-        for (int sg = -1; sg <= 1; sg += 2) {
-            double an = Math.toRadians(35.0) * sg;
-            IronHud.line(g, cx, cy, cx + (int) (Math.sin(an) * R), cy - (int) (Math.cos(an) * R), a(col, 90));
-        }
+        HudTex.draw(g, "radar_base", cx - 46f, cy - 46f, 92f, 92f, col, 0.95f);
+        HudTex.drawRot(g, "radar_sweep", cx, cy, 92f, 92f, (now % 2600L) / 2600f * 360f, col, 0.85f);
         int[] counts = new int[5];
         for (int i = IronHud.BLIPS.size() - 1; i >= 0; i--) {
             IronHud.Blip b = IronHud.BLIPS.get(i);
@@ -568,20 +524,20 @@ final class StarkHud {
             int by = cy - (int) Math.round(b.b / range * R);
             int c = IronHud.kindColor(b.kind);
             boolean pulse = b.kind == IronHud.KIND_HOSTILE && (now / 300) % 2 == 0;
-            g.fill(bx - 1, by - 1, bx + 2, by + 2, a(c, 255));
-            if (pulse) IronHud.ellipse(g, bx, by, 3, 3, a(c, 150), 12);
+            float bs = pulse ? 9f : 7f;
+            HudTex.draw(g, "radar_blip", bx - bs / 2f, by - bs / 2f, bs, bs, c, 1f);
             double dy = b.e.getY() - p.getY();
-            if (dy > 3) g.fill(bx, by - 4, bx + 1, by - 3, a(c, 200));
-            else if (dy < -3) g.fill(bx, by + 3, bx + 1, by + 4, a(c, 200));
+            if (dy > 3) g.fill(bx, by - 6, bx + 1, by - 5, a(c, 200));
+            else if (dy < -3) g.fill(bx, by + 5, bx + 1, by + 6, a(c, 200));
         }
         // you
-        triangle(g, cx, cy, 3, a(WHITE, 255));
+        HudTex.draw(g, "radar_player", cx - 6f, cy - 6f, 12f, 12f, 0xFFFFFF, 1f);
         // legend
         String[] labels = {"Hostile", "Player", "Passive", "Neutral", "Ally"};
         int[] kinds = {IronHud.KIND_HOSTILE, IronHud.KIND_PLAYER, IronHud.KIND_LIFE, IronHud.KIND_NEUTRAL, IronHud.KIND_ALLY};
         for (int i = 0; i < 5; i++) {
             int y = 14 + i * 14;
-            disc(g, 112, y + 4, 3, a(IronHud.kindColor(kinds[i]), 255));
+            HudTex.draw(g, "radar_blip", 107f, y + 1f, 7f, 7f, IronHud.kindColor(kinds[i]), 1f);
             txt(g, f, labels[i], 120, y, a(WHITE, 235));
             txtR(g, f, String.valueOf(counts[kinds[i]]), 182, y, a(col, 255));
         }
@@ -613,10 +569,14 @@ final class StarkHud {
         int surface = level.getHeight(Heightmap.Types.MOTION_BLOCKING, bp.getX(), bp.getZ());
         String depth = bp.getY() < surface - 3 ? "Underground " + (surface - bp.getY()) + " m" : "Surface";
         int light = level.getMaxLocalRawBrightness(bp);
-        txt(g, f, "Biome: " + biome, 10, 18, a(WHITE, 240));
-        txt(g, f, "Climate: " + climate + String.format(Locale.ROOT, " (%.1f)", temp), 10, 28, a(WHITE, 240));
-        txt(g, f, "Atmosphere: " + atmo, 10, 38, a(space ? GOLD : GREEN, 255));
-        txt(g, f, depth + "   Light: " + light, 10, 48, a(WHITE, 240));
+        icon(g, "scanner", 8, 17, 9, col, 0.9f);
+        txt(g, f, "Biome: " + biome, 21, 18, a(WHITE, 240));
+        icon(g, "temperature", 8, 27, 9, col, 0.9f);
+        txt(g, f, "Climate: " + climate + String.format(Locale.ROOT, " (%.1f)", temp), 21, 28, a(WHITE, 240));
+        icon(g, space ? "radiation" : "oxygen", 8, 37, 9, space ? GOLD : col, 0.9f);
+        txt(g, f, "Atmosphere: " + atmo, 21, 38, a(space ? GOLD : GREEN, 255));
+        icon(g, "altitude", 8, 47, 9, col, 0.9f);
+        txt(g, f, depth + "   Light: " + light, 21, 48, a(WHITE, 240));
     }
 
     // ------------------------------------------------------------------ arc reactor + stats
@@ -665,40 +625,35 @@ final class StarkHud {
             }
         }
         String integ = n == 0 ? "--" : (sum / n) + "%";
-        stat(g, f, 14, 2, "ALT", alt, col);
-        stat(g, f, 100, 2, "SPD", spd, col);
-        stat(g, f, 202, 2, "INTEGRITY", integ, col);
-        stat(g, f, 286, 2, "FLIGHT TIME", flightTime(energySm < 0f ? -1f : energySm), col);
+        icon(g, "altitude", 4, 3, 11, col, 0.9f);
+        stat(g, f, 18, 2, "ALT", alt, col);
+        icon(g, "speed", 88, 3, 11, col, 0.9f);
+        stat(g, f, 102, 2, "SPD", spd, col);
+        icon(g, "integrity", 190, 3, 11, col, 0.9f);
+        stat(g, f, 204, 2, "INTEGRITY", integ, col);
+        icon(g, "time", 274, 3, 11, col, 0.9f);
+        stat(g, f, 288, 2, "FLIGHT TIME", flightTime(energySm < 0f ? -1f : energySm), col);
     }
 
-    /** Small arc reactor + segmented energy bar, drawn inside the diagnostics panel. */
+    /** Animated arc reactor (glow, outer ring, ring, core) with the segmented energy bar beside it. */
     private static void energyBlock(GuiGraphics g, Font f, int col, long now, int x, int y) {
         float en = energySm < 0f ? 1f : Mth.clamp(energySm / 100f, 0f, 1f);
         boolean low = energySm >= 0f && energySm < 20f;
         int bar = low && (now / 250) % 2 == 0 ? RED : col;
         float pulse = 0.55f + 0.45f * Mth.sin(now * (low ? 0.012f : 0.004f));
-        int cx = x + 17, cy = y + 17;
-        disc(g, cx, cy, 13, a(0x02101A, 160));
-        IronHud.ellipse(g, cx, cy, 16, 16, a(col, 230), 120);
-        int ticks = 24;
-        for (int i = 0; i < ticks; i++) {
-            double an = i * Math.PI * 2 / ticks - Math.PI / 2;
-            boolean lit = i / (float) ticks < en;
-            IronHud.line(g, cx + (int) Math.round(Math.cos(an) * 14), cy + (int) Math.round(Math.sin(an) * 14),
-                    cx + (int) Math.round(Math.cos(an) * 11), cy + (int) Math.round(Math.sin(an) * 11),
-                    a(lit ? bar : col, lit ? 230 : 45));
-        }
-        for (int i = 0; i < 8; i++) {
-            double an = now * 0.0015 + i * 0.1;
-            g.fill(cx + (int) Math.round(Math.cos(an) * 8), cy + (int) Math.round(Math.sin(an) * 8),
-                    cx + (int) Math.round(Math.cos(an) * 8) + 1, cy + (int) Math.round(Math.sin(an) * 8) + 1,
-                    a(WHITE, 150));
-        }
-        disc(g, cx, cy, 6, a(bar, (int) (60 + 70 * pulse)));
-        triangle(g, cx, cy + 1, 5, a(WHITE, (int) (180 + 70 * pulse)));
-        scaled(g, f, "SUIT ENERGY", x + 40, y + 2, 0.75f, a(WHITE, 220), false);
-        scaled(g, f, energySm < 0f ? "--" : Math.round(energySm) + "%", x + 40, y + 11, 1.3f, a(bar, 255), false);
-        seg(g, x + 40, y + 28, 134, 5, 14, en, bar);
+        float cx = x + 20, cy = y + 20;
+        reactorArt(g, cx, cy, 40f, bar, pulse, now);
+        scaled(g, f, "SUIT ENERGY", x + 46, y + 2, 0.75f, a(WHITE, 220), false);
+        scaled(g, f, energySm < 0f ? "--" : Math.round(energySm) + "%", x + 46, y + 11, 1.3f, a(bar, 255), false);
+        seg(g, x + 46, y + 27, 128, 9, 8, en, bar);
+    }
+
+    /** The four reactor layers share one pivot; the rings turn on their own, the glow breathes, the core pulses. */
+    static void reactorArt(GuiGraphics g, float cx, float cy, float size, int tint, float pulse, long now) {
+        HudTex.drawRot(g, "arc_reactor_glow", cx, cy, size, size, 0f, tint, 0.35f + 0.55f * pulse);
+        HudTex.drawRot(g, "arc_reactor_outer_ring", cx, cy, size, size, (now * 0.012f) % 360f, tint, 0.9f);
+        HudTex.drawRot(g, "arc_reactor_ring", cx, cy, size, size, -(now * 0.03f) % 360f, tint, 0.95f);
+        HudTex.drawRot(g, "arc_reactor_core", cx, cy, size, size, 0f, 0xFFFFFF, 0.75f + 0.25f * pulse);
     }
 
     private static void stat(GuiGraphics g, Font f, int x, int y, String label, String value, int col) {
@@ -726,11 +681,8 @@ final class StarkHud {
         }
         // portrait
         int kc = blip != null && blip.e == e ? IronHud.kindColor(blip.kind) : tc;
-        g.fill(10, 22, 40, 52, a(kc, 120));
-        g.fill(10, 22, 40, 23, a(kc, 255));
-        g.fill(10, 51, 40, 52, a(kc, 255));
-        g.fill(10, 22, 11, 52, a(kc, 255));
-        g.fill(39, 22, 40, 52, a(kc, 255));
+        g.fill(10, 22, 40, 52, a(kc, 45));
+        HudTex.draw(g, "target_brackets", 8f, 20f, 34f, 34f, kc, 1f);
         String nm = e.getName().getString();
         scaled(g, f, nm.substring(0, 1).toUpperCase(Locale.ROOT), 25, 30, 1.8f, a(WHITE, 240), true);
         if (nm.length() > 18) nm = nm.substring(0, 18);
@@ -792,13 +744,27 @@ final class StarkHud {
         if (rows == 0) txt(g, f, "No weapons linked", 10, 24, a(WHITE, 150));
     }
 
+    static String weaponIcon(String n) {
+        String l = n.toLowerCase(Locale.ROOT);
+        if (l.contains("missile") || l.contains("rocket")) return "missile";
+        if (l.contains("laser") || l.contains("beam") || l.contains("flame")) return "laser";
+        if (l.contains("photon")) return "photon";
+        if (l.contains("uni")) return "unibeam";
+        if (l.contains("repulsor") || l.contains("blast")) return "repulsor";
+        if (l.contains("shock") || l.contains("sonic") || l.contains("pulse")) return "shockwave";
+        if (l.contains("shield")) return "shield";
+        if (l.contains("dash")) return "dash";
+        if (l.contains("overdrive") || l.contains("boost") || l.contains("overcharge")) return "boost";
+        return "check";
+    }
+
     private static int weaponRow(GuiGraphics g, Font f, int col, int y, String name, String state, boolean ready,
             boolean primary) {
         if (primary) {
             g.fill(6, y - 3, 184, y + 11, a(col, 55));
             g.fill(6, y - 3, 8, y + 11, a(col, 255));
         }
-        disc(g, 16, y + 4, 3, a(ready ? col : 0x889099, 255));
+        icon(g, weaponIcon(name), 9f, y - 0.5f, 12f, ready ? col : 0x889099, 1f);
         String s = name;
         while (HudFont.w(f, s) > 100 && s.length() > 3) s = s.substring(0, s.length() - 1);
         txt(g, f, s, 26, y, a(WHITE, 255));
@@ -844,35 +810,24 @@ final class StarkHud {
             int shake = (now / 60) % 2 == 0 ? 1 : 0;
             int cx = W / 2 + shake;
             int pad = 14;
-            g.fill(cx - tw / 2 - pad, y - 2, cx + tw / 2 + pad, y + 11, IronHud.argb(0x300000, 170));
-            g.fill(cx - tw / 2 - pad, y - 2, cx - tw / 2 - pad + 2, y + 11, IronHud.argb(RED, (int) (255 * flash)));
-            g.fill(cx + tw / 2 + pad - 2, y - 2, cx + tw / 2 + pad, y + 11, IronHud.argb(RED, (int) (255 * flash)));
-            txt(g, f, "▲", cx - tw / 2 - pad + 4, y, IronHud.argb(RED, (int) (255 * flash)));
-            txt(g, f, "▲", cx + tw / 2 + pad - 12, y, IronHud.argb(RED, (int) (255 * flash)));
+            float bx = cx - tw / 2f - pad - 4f, bw = tw + pad * 2f + 8f;
+            g.fill((int) bx, y - 2, (int) (bx + bw), y + 11, IronHud.argb(0x300000, 170));
+            for (float tx = 0f; tx < bw; tx += 64f) {
+                float seg = Math.min(64f, bw - tx);
+                HudTex.drawUv(g, "warning_stripes", bx + tx, y - 6f, seg, 4f, 0f, seg / 64f, RED, 0.85f * flash);
+                HudTex.drawUv(g, "warning_stripes", bx + tx, y + 11f, seg, 4f, 0f, seg / 64f, RED, 0.85f * flash);
+            }
+            icon(g, "warning", bx + 3f, y - 1f, 11f, RED, flash);
+            icon(g, "warning", bx + bw - 14f, y - 1f, 11f, RED, flash);
             txt(g, f, s, cx - tw / 2, y, IronHud.argb(RED, (int) (255 * flash)));
-            y += (int) (15 * Math.max(1f, k));
+            y += (int) (24 * Math.max(1f, k));
         }
     }
 
-    /** Thin brackets and arcs around the middle of the view; nothing is drawn in the centre itself. */
+    /** Pack targeting reticle: soft corner brackets and tick marks around the middle, nothing in the centre. */
     private static void reticle(GuiGraphics g, int col, long now) {
-        int cx = W / 2, cy = H / 2;
-        int bw = (int) (150 * k), bh = (int) (96 * k), len = (int) (18 * k);
-        int c = IronHud.argb(col, 150);
-        int[][] corners = {{-1, -1}, {1, -1}, {-1, 1}, {1, 1}};
-        for (int[] cr : corners) {
-            int x = cx + cr[0] * bw, y = cy + cr[1] * bh;
-            g.fill(Math.min(x, x - cr[0] * len), y, Math.max(x, x - cr[0] * len) + 1, y + 1, c);
-            g.fill(x, Math.min(y, y - cr[1] * len), x + 1, Math.max(y, y - cr[1] * len) + 1, c);
-        }
-        int rx = (int) (230 * k), ry = (int) (170 * k);
-        for (int i = -28; i <= 28; i++) {
-            double an = Math.toRadians(i * 1.6);
-            int ox = (int) Math.round(Math.sin(an) * ry * 0.0 + Math.cos(an) * rx);
-            int oy = (int) Math.round(Math.sin(an) * ry);
-            IronHud.px(g, cx - ox, cy + oy, IronHud.argb(col, 70 + (Math.abs(i) < 6 ? 60 : 0)));
-            IronHud.px(g, cx + ox, cy + oy, IronHud.argb(col, 70 + (Math.abs(i) < 6 ? 60 : 0)));
-        }
+        float size = 96f * k;
+        HudTex.draw(g, "targeting_reticle", W / 2f - size / 2f, H / 2f - size / 2f, size, size, col, 0.6f);
     }
 
     // ------------------------------------------------------------------ attitude (pitch + roll)
@@ -887,54 +842,37 @@ final class StarkHud {
         int al = (int) (255 * attAlpha);
         float roll = IronHudExtras.roll();
         float pitch = -p.getXRot();
-        int cx = W / 2, cy = H / 2;
-        float r = 118f * k;
+        float cx = W / 2f, cy = H / 2f;
+        float ringSize = 250f * k;
 
-        // roll scale: arc from -60 to +60 degrees over the top, rotates with the horizon
+        // roll ring turns with the horizon; horizon line and pitch ticks ride on it
         push(g);
         g.pose().translate(cx, cy, 0);
         g.pose().mulPose(com.mojang.math.Axis.ZP.rotationDegrees(roll));
-        for (int d = -60; d <= 60; d += 5) {
-            double an = Math.toRadians(d - 90);
-            boolean major = d % 30 == 0;
-            float len = major ? 9f * k : 5f * k;
-            int x1 = (int) Math.round(Math.cos(an) * r), y1 = (int) Math.round(Math.sin(an) * r);
-            int x2 = (int) Math.round(Math.cos(an) * (r - len)), y2 = (int) Math.round(Math.sin(an) * (r - len));
-            IronHud.line(g, x1, y1, x2, y2, a(col, (int) ((major ? 200 : 110) * attAlpha)));
-        }
-        pop(g);
-        // fixed roll pointer
-        int py = cy - (int) r;
-        IronHud.line(g, cx, py + 1, cx - 5, py - 6, a(WHITE, al));
-        IronHud.line(g, cx, py + 1, cx + 5, py - 6, a(WHITE, al));
-        IronHud.line(g, cx - 5, py - 6, cx + 5, py - 6, a(WHITE, al));
-
-        // pitch ladder, rotated by roll, with an open middle
-        push(g);
-        g.pose().translate(cx, cy, 0);
-        g.pose().mulPose(com.mojang.math.Axis.ZP.rotationDegrees(roll));
-        float ppd = 3.2f * k;
-        for (int d = -40; d <= 40; d += 10) {
+        HudTex.draw(g, "flight_roll_ring", -ringSize / 2f, -ringSize / 2f, ringSize, ringSize, col, 0.85f * attAlpha);
+        float ppd = 3.4f * k;
+        float lim = ringSize * 0.34f;
+        float hw = 150f * k, hh = hw * 0.25f;
+        float hOff = Mth.clamp(pitch * ppd, -lim, lim);
+        HudTex.draw(g, "flight_horizon_line", -hw / 2f, hOff - hh / 2f, hw, hh, 0xFFFFFF, 0.8f * attAlpha);
+        float tw = 56f * k, th = tw * 48f / 256f * 2.2f;
+        for (int d = -30; d <= 30; d += 10) {
+            if (d == 0) continue;
             float off = (pitch - d) * ppd;
-            if (Math.abs(off) > r * 0.8f) continue;
-            float fade = 1f - Math.abs(off) / (r * 0.8f);
-            int a2 = (int) ((d == 0 ? 190 : 120) * fade * attAlpha);
-            int in = (int) (30 * k), out = (int) ((d == 0 ? 78 : 52) * k);
-            int y = Math.round(off);
-            g.fill(-out, y, -in, y + 1, a(col, a2));
-            g.fill(in, y, out, y + 1, a(col, a2));
-            if (d != 0) {
-                g.fill(-out, y + (d > 0 ? 0 : -3), -out + 1, y + (d > 0 ? 4 : 1), a(col, a2));
-                g.fill(out - 1, y + (d > 0 ? 0 : -3), out, y + (d > 0 ? 4 : 1), a(col, a2));
-                String t = String.valueOf(Math.abs(d));
-                HudFont.draw(g, f, t, out + 3, y - 3, a(col, a2), false);
-                HudFont.draw(g, f, t, -out - 3 - HudFont.w(f, t), y - 3, a(col, a2), false);
-            }
+            if (Math.abs(off) > lim) continue;
+            float fade = 1f - Math.abs(off) / lim;
+            HudTex.draw(g, "flight_pitch_tick", -tw / 2f, off - th / 2f, tw, th, col, 0.9f * fade * attAlpha);
+            String t = String.valueOf(Math.abs(d));
+            HudFont.draw(g, f, t, (int) (tw / 2f + 3), (int) off - 4, a(col, (int) (200 * fade * attAlpha)), false);
+            HudFont.draw(g, f, t, (int) (-tw / 2f - 3 - HudFont.w(f, t)), (int) off - 4,
+                    a(col, (int) (200 * fade * attAlpha)), false);
         }
         pop(g);
+        // fixed roll pointer under the ring
+        HudTex.draw(g, "heading_marker", cx - 5f, cy - ringSize / 2f + 4f * k, 10f, 10f, 0xFFFFFF, attAlpha);
         // readout
         String ro = String.format(Locale.ROOT, "P %+d\u00B0   R %+d\u00B0", Math.round(pitch), Math.round(roll));
-        scaled(g, f, ro, cx, cy + (int) (r + 8 * k), 0.8f, a(col, al), true);
+        scaled(g, f, ro, (int) cx, (int) (cy + ringSize / 2f + 2 * k), 0.8f, a(col, al), true);
     }
 
     private static float attAlpha;

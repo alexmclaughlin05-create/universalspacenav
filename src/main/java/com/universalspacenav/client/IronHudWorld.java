@@ -133,22 +133,11 @@ final class IronHudWorld {
             IronHud.text(g, font, label, x - HudFont.w(font, label) / 2, y + halfH + 3, IronHud.argb(color, a));
             if (isLock) {
                 int o = 4 + (int) (pulse * 3.0F);
-                int c2 = IronHud.argb(color, 120);
-                corner(g, x - halfW - o, y - halfH - o, 1, 1, len + 3, 1, c2);
-                corner(g, x + halfW + o, y - halfH - o, -1, 1, len + 3, 1, c2);
-                corner(g, x - halfW - o, y + halfH + o, 1, -1, len + 3, 1, c2);
-                corner(g, x + halfW + o, y + halfH + o, -1, -1, len + 3, 1, c2);
-                // rotating lock ring
+                float bs = Math.max(halfW, halfH) * 2.5F + o * 2F;
+                HudTex.draw(g, "target_brackets", x - bs / 2F, y - bs / 2F, bs, bs, color, 0.9F);
+                float rs = bs * 1.12F;
+                HudTex.drawRot(g, "lock_on_ring", x, y, rs, rs, (now * 0.045F) % 360F, color, 0.95F);
                 int rr = Math.max(halfW, halfH) + 12;
-                for (int q = 0; q < 4; q++) {
-                    double base = now * 0.0035D + q * Math.PI / 2;
-                    for (int st = 0; st < 14; st++) {
-                        double an = base + st * 0.055D;
-                        g.fill(x + (int) Math.round(Math.cos(an) * rr), y + (int) Math.round(Math.sin(an) * rr),
-                                x + (int) Math.round(Math.cos(an) * rr) + 2, y + (int) Math.round(Math.sin(an) * rr) + 2,
-                                IronHud.argb(color, 200));
-                    }
-                }
                 IronHud.text(g, font, "LOCK", x - HudFont.w(font, "LOCK") / 2, y - halfH - o - 11,
                         IronHud.argb(color, 150 + (int) (105 * pulse)));
                 // health bar
@@ -508,12 +497,7 @@ final class IronHudWorld {
             if (x < 10 || x > w - 10 || y < 10 || y > h - 10) continue;
             int color = isHome ? CYAN : trk ? GOLD : WHITE;
             int c = IronHud.argb(color, trk || isHome ? 255 : 170);
-            for (int i = 0; i <= 5; i++) {
-                g.fill(x - i, y - 5 + i, x - i + 1, y - 4 + i, c);
-                g.fill(x + i, y - 5 + i, x + i + 1, y - 4 + i, c);
-                g.fill(x - i, y + 5 - i, x - i + 1, y + 6 - i, c);
-                g.fill(x + i, y + 5 - i, x + i + 1, y + 6 - i, c);
-            }
+            HudTex.draw(g, "waypoint_marker", x - 8F, y - 8F, 16F, 16F, color, trk || isHome ? 1F : 0.7F);
             String label = (isHome ? "HOME" : trim(wp.name.toUpperCase(Locale.ROOT))) + "  " + (int) Math.round(dist) + "M";
             IronHud.text(g, font, label, x - HudFont.w(font, label) / 2, y + 9, c);
             shown++;

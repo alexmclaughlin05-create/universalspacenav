@@ -183,3 +183,6 @@
 
 ## 0.1.50
 - Suit diagnostics: the stick figure is replaced by a plated Iron Man silhouette, each part glowing in its own integrity colour.
+
+## 0.1.51
+- HUD rebuilt on the Stark HUD texture pack: helmet corner frames, 9-slice panels, animated arc reactor, segmented energy bars, suit silhouette with per-part tint, radar base/sweep/blips, flight roll ring, horizon and pitch ticks, compass ticks and marker, lock-on ring, target brackets, waypoint markers, warning stripes and icons. Mode tints follow the pack manifest; textures are filtered linearly. All readings stay live text.
