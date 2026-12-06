@@ -163,3 +163,6 @@
 ## 0.1.44
 - Flight: Marvel's own body tilt is cancelled while ours is active (fixes the body pointing down when climbing); jump/sneak climb and dive at full flight speed with smoother acceleration.
 - Suit abilities wheel (hold Z) replaces Marvel Legacy's per-ability keys while an Iron Man helmet is worn (config suitKeysToWheel).
+
+## 0.1.45
+- The suit abilities wheel (Z) only opens when Advanced Arsenal is not installed; with it, those abilities are on the Arsenal weapon wheel.

@@ -119,7 +119,9 @@ public final class SuitWheel {
         Minecraft mc = Minecraft.getInstance();
         if (mc.player == null) return;
         while (KEY.consumeClick()) {
-            if (mc.screen == null && IronHud.wearingHelmet(mc.player)) mc.setScreen(new WheelScreen());
+            // with Stark Industries: Advanced Arsenal installed, its weapon wheel (G) already holds these abilities
+            if (mc.screen == null && IronHud.wearingHelmet(mc.player)
+                    && !net.neoforged.fml.ModList.get().isLoaded("starkarsenal")) mc.setScreen(new WheelScreen());
         }
     }
 
