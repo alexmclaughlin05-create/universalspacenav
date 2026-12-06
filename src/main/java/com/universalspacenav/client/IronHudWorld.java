@@ -130,7 +130,7 @@ final class IronHudWorld {
                 if (nm.length() > 16) nm = nm.substring(0, 16);
                 label = nm + "  " + label;
             }
-            IronHud.text(g, font, label, x - font.width(label) / 2, y + halfH + 3, IronHud.argb(color, a));
+            IronHud.text(g, font, label, x - HudFont.w(font, label) / 2, y + halfH + 3, IronHud.argb(color, a));
             if (isLock) {
                 int o = 4 + (int) (pulse * 3.0F);
                 int c2 = IronHud.argb(color, 120);
@@ -149,7 +149,7 @@ final class IronHudWorld {
                                 IronHud.argb(color, 200));
                     }
                 }
-                IronHud.text(g, font, "LOCK", x - font.width("LOCK") / 2, y - halfH - o - 11,
+                IronHud.text(g, font, "LOCK", x - HudFont.w(font, "LOCK") / 2, y - halfH - o - 11,
                         IronHud.argb(color, 150 + (int) (105 * pulse)));
                 // health bar
                 float hp = Mth.clamp(e.getHealth() / Math.max(1.0F, e.getMaxHealth()), 0.0F, 1.0F);
@@ -238,7 +238,7 @@ final class IronHudWorld {
         }
         String label = dmgHasDir && dmgDist > 0 ? "HIT BY " + dmgName + "  " + dmgDist + "M"
                 : dmgName.isEmpty() ? "DAMAGE TAKEN" : "DAMAGE: " + dmgName;
-        IronHud.text(g, font, label, cx - font.width(label) / 2, cy + 112, IronHud.argb(RED, (int) (255 * fade)));
+        IronHud.text(g, font, label, cx - HudFont.w(font, label) / 2, cy + 112, IronHud.argb(RED, (int) (255 * fade)));
     }
 
     // ------------------------------------------------------------------ waypoints
@@ -484,7 +484,7 @@ final class IronHudWorld {
             g.fill(x - 1, y, x + 2, y + 1, IronHud.argb(color, 255));
             if (isHome || isTracked(w)) {
                 String t = isHome ? "H" : "◆";
-                IronHud.text(g, font, t, x - font.width(t) / 2, y - 10, IronHud.argb(color, 255));
+                IronHud.text(g, font, t, x - HudFont.w(font, t) / 2, y - 10, IronHud.argb(color, 255));
             }
         }
     }
@@ -515,7 +515,7 @@ final class IronHudWorld {
                 g.fill(x + i, y + 5 - i, x + i + 1, y + 6 - i, c);
             }
             String label = (isHome ? "HOME" : trim(wp.name.toUpperCase(Locale.ROOT))) + "  " + (int) Math.round(dist) + "M";
-            IronHud.text(g, font, label, x - font.width(label) / 2, y + 9, c);
+            IronHud.text(g, font, label, x - HudFont.w(font, label) / 2, y + 9, c);
             shown++;
         }
     }

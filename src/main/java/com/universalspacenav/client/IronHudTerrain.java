@@ -97,109 +97,108 @@ final class IronHudTerrain {
         return p.getY() - 40.0D;
     }
 
-    /** Draws the 3D scan into a PW x PH box at the current pose origin (the caller draws any frame). */
+    private static float heightAt(double wx, double wz, float fallback) {
+        double fx = (wx - gx0) / CELL;
+        double fz = (wz - gz0) / CELL;
+        int ix = Mth.floor(fx);
+        int iz = Mth.floor(fz);
+        if (ix < 0 || iz < 0 || ix >= N - 1 || iz >= N - 1) return Float.NaN;
+        int i00 = ix * N + iz;
+        if (T[i00] == 0 || T[i00 + 1] == 0 || T[i00 + N] == 0 || T[i00 + N + 1] == 0) return Float.NaN;
+        float tx = (float) (fx - ix);
+        float tz = (float) (fz - iz);
+        float a = Mth.lerp(tz, H[i00], H[i00 + 1]);
+        float b = Mth.lerp(tz, H[i00 + N], H[i00 + N + 1]);
+        return Mth.lerp(tx, a, b);
+    }
+
+    private static final int GC = 25;   // grid columns across
+    private static final int GR = 17;   // grid rows deep
+    private static final float[] SX = new float[GC * GR];
+    private static final float[] SY = new float[GC * GR];
+    private static final float[] SD = new float[GC * GR];
+    private static final float[] SH = new float[GC * GR];
+    private static final boolean[] OK = new boolean[GC * GR];
+
+    /** Draws the 3D scan as a glowing wireframe mesh of the ground ahead into a PW x PH box at the pose origin. */
     static void render(Minecraft mc, GuiGraphics g, Font font, int col, LocalPlayer p, ClientLevel level, int PW, int PH) {
         refresh(p, level);
-        final int VX = 0, VY = 0, VW = PW, VH = PH;
-        long now = net.minecraft.Util.getMillis();
-        g.fill(VX, VY, VX + VW, VY + VH, 0x90020509);
-
-        // when flying high the camera is lowered towards the ground so the terrain stays in view
-        double camY = p.getY() + 6.5D;
-        double gy = groundY(p, level);
-        double vs = Mth.clamp(8.0D / Math.max(3.0D, p.getY() - gy), 0.12D, 1.0D);
         double yaw = Math.toRadians(p.getYRot());
-        float fov = (float) Math.toRadians(100.0D);
-        int cols = VW / 2;
-        int hy = VY + (int) (VH * 0.30F);
-        float k = VH * 0.95F;
-        int bottom = VY + VH;
-        float sweep = (now % 3200L) / 3200.0F * cols;
-
-        // geometry is clamped to the viewport by hand (we are inside a scaled pose)
-        double px = p.getX();
-        double pz = p.getZ();
-        for (int c = 0; c < cols; c++) {
-            double off = (c / (double) (cols - 1) - 0.5D) * fov;
-            double a = yaw + off;
-            double dx = -Math.sin(a);
-            double dz = Math.cos(a);
-            double cosOff = Math.cos(off);
-            int ytop = bottom;
-            int x = VX + c * 2;
-            boolean boost = Math.abs(c - sweep) < 5;
-            double d = 1.5D;
-            int prevCell = Integer.MIN_VALUE;
-            while (d < R - 1 && ytop > VY) {
-                double wx = px + dx * d;
-                double wz = pz + dz * d;
-                int ix = Mth.floor((wx - gx0) / CELL);
-                int iz = Mth.floor((wz - gz0) / CELL);
-                if (ix >= 0 && iz >= 0 && ix < N && iz < N && T[ix * N + iz] != 0) {
-                    int i = ix * N + iz;
-                    double depth = Math.max(0.5D, d * cosOff);
-                    float rel = (float) (H[i] - p.getY());
-                    int ys = hy + (int) Math.round((camY - H[i]) * vs * k / depth);
-                    if (ys < ytop) {
-                        int y0 = Math.max(ys, VY);
-                        float fog = (float) (d / R);
-                        int base = T[i] == 2 ? 0x2E7BFF : ramp(rel, col);
-                        if (((ix + iz) & 1) == 0) base = mix(base, 0x000000, 0.16f);
-                        int topC = mix(base, 0x02060A, fog * 0.75f);
-                        int lowC = mix(base, 0x02060A, Math.min(1f, fog * 0.75f + 0.55f));
-                        if (boost) topC = mix(topC, 0xFFFFFF, 0.35f);
-                        g.fillGradient(x, y0, x + 2, Math.min(ytop, bottom), 0xFF000000 | topC, 0xFF000000 | lowC);
-                        // bright wire edge on the top of every visible ridge
-                        if (ys >= VY) g.fill(x, ys, x + 2, ys + 1, 0xFF000000 | mix(base, 0xFFFFFF, 0.45f - fog * 0.3f));
-                        // grid line where the sample moves into a new cell column
-                        if (prevCell != Integer.MIN_VALUE && prevCell != ix && ys >= VY && ys + 1 < ytop) {
-                            g.fill(x, ys + 1, x + 2, ys + 2, 0x55FFFFFF);
-                        }
-                        ytop = ys;
-                    }
-                    prevCell = ix;
+        double fxv = -Math.sin(yaw);
+        double fzv = Math.cos(yaw);
+        double rxv = -fzv;
+        double rzv = fxv;
+        double gy = groundY(p, level);
+        double vs = Mth.clamp(9.0D / Math.max(4.0D, p.getY() - gy), 0.15D, 1.0D);
+        double camY = p.getY() + 10.0D;
+        float cx = PW / 2f;
+        float hy = PH * 0.18f;
+        float focal = PH * 1.35f;
+        double span = 34.0D;     // blocks to each side at the far edge
+        double near = 3.0D;
+        double far = 44.0D;
+        float cur = (float) p.getY();
+        for (int r = 0; r < GR; r++) {
+            double d = near + (far - near) * Math.pow(r / (double) (GR - 1), 1.35D);
+            for (int c = 0; c < GC; c++) {
+                double lat = (c / (double) (GC - 1) - 0.5D) * 2.0D * span * (0.45D + 0.55D * d / far);
+                double wx = p.getX() + fxv * d + rxv * lat;
+                double wz = p.getZ() + fzv * d + rzv * lat;
+                int i = r * GC + c;
+                float h = heightAt(wx, wz, cur);
+                if (Float.isNaN(h)) {
+                    OK[i] = false;
+                    continue;
                 }
-                d += 1.0D + d * 0.045D;
+                OK[i] = true;
+                double depth = d + 5.0D;
+                SX[i] = (float) (cx + lat * focal / depth * 0.62D);
+                SY[i] = (float) (hy + (camY - h) * vs * focal / depth);
+                SD[i] = (float) (d / far);
+                SH[i] = h - cur;
             }
         }
-
-        // horizon + range ticks
-        g.fill(VX, hy, VX + VW, hy + 1, IronHud.argb(col, 70));
-        int[] marks = {10, 20, 30};
-        for (int m : marks) {
-            int yy = hy + (int) Math.round(6.5D * k / m);
-            if (yy > VY && yy < bottom) {
-                g.fill(VX, yy, VX + 5, yy + 1, IronHud.argb(col, 150));
-                IronHud.text(g, font, m + "", VX + 7, yy - 4, IronHud.argb(col, 140));
+        // soft backing
+        HudGfx.begin(g);
+        HudGfx.rect(0, 0, PW, PH, IronHud.argb(0x03111C, 70), IronHud.argb(0x03111C, 20));
+        HudGfx.end();
+        HudGfx.begin(g);
+        for (int r = 0; r < GR; r++) {
+            for (int c = 0; c < GC; c++) {
+                int i = r * GC + c;
+                if (!OK[i]) continue;
+                int ci = ramp(SH[i], col) | 0;
+                int al = (int) (235 * (1f - SD[i] * 0.78f));
+                int c0 = IronHud.argb(ci, al);
+                if (c + 1 < GC && OK[i + 1]) {
+                    int c1 = IronHud.argb(ramp(SH[i + 1], col), (int) (235 * (1f - SD[i + 1] * 0.78f)));
+                    HudGfx.clippedLine(SX[i], SY[i], SX[i + 1], SY[i + 1], 0, 0, PW, PH, 1.0f, c0, c1);
+                }
+                if (r + 1 < GR && OK[i + GC]) {
+                    int j = i + GC;
+                    int c1 = IronHud.argb(ramp(SH[j], col), (int) (235 * (1f - SD[j] * 0.78f)));
+                    HudGfx.clippedLine(SX[i], SY[i], SX[j], SY[j], 0, 0, PW, PH, 1.0f, c0, c1);
+                }
             }
         }
-
-        // contacts: pillars with markers, placed with the same camera
+        // contacts: glowing markers standing on the mesh
         for (int i = IronHud.BLIPS.size() - 1; i >= 0; i--) {
             IronHud.Blip b = IronHud.BLIPS.get(i);
-            if (b.b < 2.0D || Math.hypot(b.a, b.b) > R) continue;
-            double off = Math.atan2(b.a, b.b);
-            if (Math.abs(off) > fov / 2) continue;
-            double depth = Math.max(0.5D, b.b);
-            int ex = VX + (int) Math.round((off / fov + 0.5D) * (cols - 1) * 2);
-            int ey = hy + (int) Math.round((camY - b.e.getY()) * vs * k / depth);
-            int top = hy + (int) Math.round((camY - (b.e.getY() + b.e.getBbHeight())) * vs * k / depth);
-            top = Math.min(top, ey - 7);
-            if (ey < VY + 3 || ey > bottom || top < VY) continue;
-            int color = IronHud.kindColor(b.kind);
-            g.fill(ex, top, ex + 1, ey, IronHud.argb(color, 230));
-            g.fill(ex - 2, top - 2, ex + 3, top + 1, IronHud.argb(color, 255));
-            g.fill(ex - 1, top - 3, ex + 2, top - 2, IronHud.argb(color, 255));
+            if (b.b < 3.0D || b.b > far || Math.abs(b.a) > span) continue;
+            double depth = b.b + 5.0D;
+            float ex = (float) (cx + b.a * focal / depth * 0.62D);
+            float ey = (float) (hy + (camY - b.e.getY()) * vs * focal / depth);
+            if (ex < 2 || ex > PW - 2 || ey < 6 || ey > PH - 2) continue;
+            int color = IronHud.argb(IronHud.kindColor(b.kind), 255);
+            HudGfx.line(ex, ey, ex, ey - 7, 1.2f, color, IronHud.argb(IronHud.kindColor(b.kind), 120));
+            HudGfx.line(ex - 2.2f, ey - 7, ex + 2.2f, ey - 7, 1.4f, color);
         }
-
-        // you: chevron at the bottom centre, plus a crosshair
-        int cx = VX + VW / 2;
-        for (int i = 0; i < 6; i++) {
-            g.fill(cx - i, bottom - 3 - (5 - i) * 1, cx + i + 1, bottom - 2 - (5 - i), IronHud.argb(0xFFFFFF, 220));
-        }
-        g.fill(VX + VW / 2, VY + 2, VX + VW / 2 + 1, VY + 6, IronHud.argb(col, 130));
+        // you: a bright chevron at the bottom centre
+        int white = IronHud.argb(0xFFFFFF, 240);
+        HudGfx.line(cx - 5, PH - 3, cx, PH - 10, 1.6f, white);
+        HudGfx.line(cx + 5, PH - 3, cx, PH - 10, 1.6f, white);
+        HudGfx.end();
         int hdgDeg = ((int) Math.floor(p.getYRot() + 180f) % 360 + 360) % 360;
-        String hdg = String.format("HDG %03d", hdgDeg);
-        IronHud.text(g, font, hdg, VX + 3, bottom - 10, IronHud.argb(IronHudStyle.AMBER, 230));
+        IronHud.text(g, font, String.format("HDG %03d", hdgDeg), PW - 44, 2, IronHud.argb(IronHudStyle.AMBER, 230));
     }
 }

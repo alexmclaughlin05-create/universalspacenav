@@ -177,3 +177,6 @@
 
 ## 0.1.48
 - Flight: body is no longer culled at high thruster gears.
+
+## 0.1.49
+- HUD: smooth Rajdhani typeface instead of the pixel font, glowing cut-corner vector panels, thin visor rim instead of the blocky helmet bars, and the terrain scan is now a glowing 3D wireframe mesh.

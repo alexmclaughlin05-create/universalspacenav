@@ -78,23 +78,23 @@ final class StarkHud {
     }
 
     private static void txt(GuiGraphics g, Font f, String s, int x, int y, int c) {
-        g.drawString(f, s, x, y, c, false);
+        HudFont.draw(g, f, s, x, y, c, false);
     }
 
     private static void bold(GuiGraphics g, Font f, String s, int x, int y, int c) {
-        g.drawString(f, Component.literal(s).withStyle(ChatFormatting.BOLD), x, y, c, false);
+        HudFont.draw(g, f, s, x, y, c, true);
     }
 
     private static void txtR(GuiGraphics g, Font f, String s, int xr, int y, int c) {
-        g.drawString(f, s, xr - f.width(s), y, c, false);
+        HudFont.draw(g, f, s, xr - HudFont.w(f, s), y, c, false);
     }
 
     private static void scaled(GuiGraphics g, Font f, String s, int x, int y, float sc, int c, boolean center) {
         push(g);
         g.pose().translate(x, y, 0);
         g.pose().scale(sc, sc, 1f);
-        int w = f.width(s);
-        g.drawString(f, s, center ? -w / 2 : 0, 0, c, false);
+        int w = HudFont.w(f, s);
+        HudFont.draw(g, f, s, center ? -w / 2 : 0, 0, c, false);
         pop(g);
     }
 
@@ -103,26 +103,27 @@ final class StarkHud {
         g.fill(x1, y1, x2, y2 + 1, a(col, alpha));
     }
 
-    /** Projected holographic panel: see-through body, edges that fade out, bright corner brackets. */
+    /** Projected holographic panel: cut corners, thin glowing outline, see-through body. */
     static void panel(GuiGraphics g, int x, int y, int w, int h, int col, int c) {
-        g.fillGradient(x, y, x + w, y + h, a(0x03121E, 84), a(0x03121E, 22));
-        // top rule fades to the right, bottom rule fades to the left
-        for (int i = 0; i < w; i += 2) {
-            int al = (int) (210 * (1.0 - (double) i / w));
-            g.fill(x + i, y, x + i + 2, y + 1, a(col, al));
-            g.fill(x + w - i - 2, y + h - 1, x + w - i, y + h, a(col, (int) (al * 0.8)));
-        }
-        g.fillGradient(x, y, x + 1, y + h, a(col, 170), a(col, 0));
-        g.fillGradient(x + w - 1, y, x + w, y + h, a(col, 0), a(col, 150));
-        // cut corner, top right, with a faint glow line
-        IronHud.line(g, x + w - c, y, x + w, y + c, a(col, 200));
-        // bright corner brackets
-        g.fill(x, y, x + 16, y + 2, a(col, 255));
-        g.fill(x, y, x + 2, y + 10, a(col, 255));
-        g.fill(x + w - 16, y + h - 2, x + w, y + h, a(col, 255));
-        g.fill(x + w - 2, y + h - 10, x + w, y + h, a(col, 255));
-        // small data ticks along the left edge
-        for (int i = 14; i < h - 8; i += 12) g.fill(x + 3, y + i, x + 5, y + i + 1, a(col, 70));
+        float ch = Math.max(8f, c * 1.8f);
+        float[] xs = {x + ch, x + w, x + w, x + w - ch, x, x};
+        float[] ys = {y, y, y + h - ch, y + h, y + h, y + ch};
+        int bright = a(col, 235);
+        int mid = a(col, 150);
+        int dim = a(col, 70);
+        HudGfx.begin(g);
+        HudGfx.fan(xs, ys, a(0x041626, 70), a(0x020C16, 26));
+        HudGfx.glowLine(xs[0], ys[0], xs[1], ys[1], 1.2f, bright, dim);
+        HudGfx.glowLine(xs[1], ys[1], xs[2], ys[2], 1.0f, dim, dim);
+        HudGfx.glowLine(xs[2], ys[2], xs[3], ys[3], 1.2f, mid, bright);
+        HudGfx.glowLine(xs[3], ys[3], xs[4], ys[4], 1.0f, bright, mid);
+        HudGfx.glowLine(xs[4], ys[4], xs[5], ys[5], 1.2f, mid, bright);
+        HudGfx.glowLine(xs[5], ys[5], xs[0], ys[0], 1.4f, bright, bright);
+        // accent ticks on the cut corners
+        HudGfx.line(xs[0] + 5, ys[0] + 3.2f, xs[0] + 22, ys[0] + 3.2f, 1.6f, a(col, 255));
+        HudGfx.line(xs[3] - 22, ys[3] - 3.2f, xs[3] - 5, ys[3] - 3.2f, 1.6f, a(col, 255));
+        HudGfx.line(x + 3.2f, ys[5] + 6, x + 3.2f, ys[5] + 20, 1.6f, a(col, 255));
+        HudGfx.end();
     }
 
     private static void header(GuiGraphics g, Font f, String s, int x, int y, int col, int width) {
@@ -271,17 +272,17 @@ final class StarkHud {
             safe(g, "diagnostics", () -> diagnostics(g, font, col, p, now));
             end(g);
         }
-        if (cfg.modRadar.get() && begin(g, "radar", idx++, -1, 1, 190, 104, 8, 142, el)) {
+        if (cfg.modRadar.get() && begin(g, "radar", idx++, -1, 1, 190, 104, 8, 162, el)) {
             safe(g, "radar", () -> radar(g, font, col, p, now));
             end(g);
         }
         if (cfg.ironHudTerrain.get() && mode != IronHudExtras.Mode.STEALTH
-                && begin(g, "terrain", idx++, -1, 1, 190, 56, 8, 80, el)) {
+                && begin(g, "terrain", idx++, -1, 1, 190, 76, 8, 80, el)) {
             safe(g, "terrain", () -> {
-                panel(g, 0, 0, 190, 56, col, 6);
+                panel(g, 0, 0, 190, 76, col, 6);
                 push(g);
-                g.pose().translate(5, 14, 0);
-                IronHudTerrain.render(mc, g, font, col, p, level, 180, 38);
+                g.pose().translate(5, 13, 0);
+                IronHudTerrain.render(mc, g, font, col, p, level, 180, 58);
                 pop(g);
                 txt(g, font, "TERRAIN SCAN", 7, 3, a(WHITE, 240));
             });
@@ -359,7 +360,7 @@ final class StarkHud {
             String t = m[0];
             int chars = (int) Math.max(0L, Math.min((long) t.length(), age / 20));
             String s = "> " + t.substring(0, chars);
-            while (f.width(s) > 186 && s.length() > 4) s = s.substring(0, s.length() - 1);
+            while (HudFont.w(f, s) > 186 && s.length() > 4) s = s.substring(0, s.length() - 1);
             boolean newest = i == log.size() - 1;
             txt(g, f, s, 8, y, a(WHITE, newest ? 245 : 150));
             y += 10;
@@ -408,7 +409,7 @@ final class StarkHud {
                     case 270 -> "W";
                     default -> "NW";
                 };
-                txt(g, f, lab, x - f.width(lab) / 2, top - 4, a(deg == 0 ? RED : WHITE, al));
+                txt(g, f, lab, x - HudFont.w(f, lab) / 2, top - 4, a(deg == 0 ? RED : WHITE, al));
             }
         }
         if (UsnConfig.CLIENT.modWaypoints.get()) IronHudWorld.compassMarkers(g, f, level, p, cx, top, bearing, ppd, col);
@@ -425,9 +426,9 @@ final class StarkHud {
         String label = mode.label + " MODE";
         if (modePrev != null && fade < 1f) {
             String old = modePrev.label + " MODE";
-            txt(g, f, old, cx - f.width(old) / 2, py + 4, a(WHITE, (int) (255 * (1f - fade))));
+            txt(g, f, old, cx - HudFont.w(f, old) / 2, py + 4, a(WHITE, (int) (255 * (1f - fade))));
         }
-        txt(g, f, label, cx - f.width(label) / 2, py + 4, a(WHITE, (int) (255 * (modePrev == null ? 1f : fade))));
+        txt(g, f, label, cx - HudFont.w(f, label) / 2, py + 4, a(WHITE, (int) (255 * (modePrev == null ? 1f : fade))));
         if (override != 0) txt(g, f, "M", px + 4, py + 4, a(GOLD, 220));
     }
 
@@ -777,7 +778,7 @@ final class StarkHud {
         }
         disc(g, 16, y + 4, 3, a(ready ? col : 0x889099, 255));
         String s = name;
-        while (f.width(s) > 100 && s.length() > 3) s = s.substring(0, s.length() - 1);
+        while (HudFont.w(f, s) > 100 && s.length() > 3) s = s.substring(0, s.length() - 1);
         txt(g, f, s, 26, y, a(WHITE, 255));
         txtR(g, f, state, 182, y, a(ready ? GREEN : GOLD, 255));
         return y + 16;
@@ -817,7 +818,7 @@ final class StarkHud {
         int shown = 0;
         for (String s : list) {
             if (shown++ >= 4) break;
-            int tw = f.width(s);
+            int tw = HudFont.w(f, s);
             int shake = (now / 60) % 2 == 0 ? 1 : 0;
             int cx = W / 2 + shake;
             int pad = 14;
@@ -904,8 +905,8 @@ final class StarkHud {
                 g.fill(-out, y + (d > 0 ? 0 : -3), -out + 1, y + (d > 0 ? 4 : 1), a(col, a2));
                 g.fill(out - 1, y + (d > 0 ? 0 : -3), out, y + (d > 0 ? 4 : 1), a(col, a2));
                 String t = String.valueOf(Math.abs(d));
-                g.drawString(f, t, out + 3, y - 4, a(col, a2), false);
-                g.drawString(f, t, -out - 3 - f.width(t), y - 4, a(col, a2), false);
+                HudFont.draw(g, f, t, out + 3, y - 3, a(col, a2), false);
+                HudFont.draw(g, f, t, -out - 3 - HudFont.w(f, t), y - 3, a(col, a2), false);
             }
         }
         pop(g);

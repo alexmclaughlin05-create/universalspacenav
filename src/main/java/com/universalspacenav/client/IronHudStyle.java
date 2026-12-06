@@ -39,24 +39,26 @@ final class IronHudStyle {
             g.fill(w - 1 - i, 44, w - i, h - 44, c);
         }
 
-        RenderSystem.enableBlend();
-        RenderSystem.defaultBlendFunc();
-        float r = ((rgb >> 16) & 255) / 255f, gg = ((rgb >> 8) & 255) / 255f, b = (rgb & 255) / 255f;
+        // thin glowing visor rim: cut corners, open at the bottom centre so the vanilla hotbar stays clear
+        float m = 9f;
+        float ch = Math.min(70f, w * 0.06f);
         float pulse = 0.85f + 0.15f * Mth.sin(now * 0.004f);
-        RenderSystem.setShaderColor(Mth.lerp(0.35f, 1f, r) * pulse, Mth.lerp(0.35f, 1f, gg) * pulse,
-                Mth.lerp(0.35f, 1f, b) * pulse, 0.42f);
-        // the vanilla hotbar, health, hunger and XP sit bottom-centre: leave that strip of the screen clear
-        int cut = h - 64;
-        float fx = 1024f / w;
-        float fy = 576f / h;
-        g.blit(VISOR, 0, 0, w, cut, 0f, 0f, 1024, (int) (cut * fy), 1024, 576);
-        g.blit(VISOR, 0, cut, hx0, h - cut, 0f, cut * fy, (int) (hx0 * fx), 576 - (int) (cut * fy), 1024, 576);
-        g.blit(VISOR, hx1, cut, w - hx1, h - cut, hx1 * fx, cut * fy, 1024 - (int) (hx1 * fx),
-                576 - (int) (cut * fy), 1024, 576);
-        RenderSystem.setShaderColor(1f, 1f, 1f, 1f);
-
-        int sl = 0x04000000;
-        for (int y = (int) ((now / 60) % 4); y < h; y += 4) g.fill(0, y, w, y + 1, sl);
+        int c = IronHud.argb(rgb, (int) (190 * pulse));
+        int d = IronHud.argb(rgb, 40);
+        HudGfx.begin(g);
+        float cx = w / 2f;
+        float[][] segs = {
+            {m + ch, m, cx - 120, m}, {cx + 120, m, w - m - ch, m},
+            {w - m - ch, m, w - m, m + ch * 0.8f}, {w - m, m + ch * 0.8f, w - m, h - m - ch * 1.6f},
+            {w - m, h - m - ch * 1.6f, w - m - ch, h - m}, {w - m - ch, h - m, hx1 + 20, h - m},
+            {hx0 - 20, h - m, m + ch, h - m}, {m + ch, h - m, m, h - m - ch * 1.6f},
+            {m, h - m - ch * 1.6f, m, m + ch * 0.8f}, {m, m + ch * 0.8f, m + ch, m}};
+        for (float[] sg : segs) HudGfx.glowLine(sg[0], sg[1], sg[2], sg[3], 1.1f, c, c);
+        // top notch pointing at the compass
+        HudGfx.glowLine(cx - 120, m, cx - 100, m + 9, 1.1f, c, c);
+        HudGfx.glowLine(cx - 100, m + 9, cx + 100, m + 9, 1.1f, c, c);
+        HudGfx.glowLine(cx + 100, m + 9, cx + 120, m, 1.1f, c, c);
+        HudGfx.end();
     }
 
     /** Dark smoked-glass panel with cut corners, thin rim and bright corner ticks. */

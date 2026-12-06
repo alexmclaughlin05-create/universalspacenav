@@ -540,7 +540,7 @@ final class IronHudExtras {
         g.fill(cx + 8, cy, cx + 22, cy + 1, IronHud.argb(WHITE, 230));
         g.fill(cx - 1, cy - 1, cx + 2, cy + 2, IronHud.argb(WHITE, 230));
         String pr = String.format(Locale.ROOT, "PITCH %+d  ROLL %+d", Math.round(pitch), Math.round(roll));
-        IronHud.text(g, font, pr, cx - font.width(pr) / 2, cy + 90, IronHud.argb(col, 200));
+        IronHud.text(g, font, pr, cx - HudFont.w(font, pr) / 2, cy + 90, IronHud.argb(col, 200));
     }
 
     // ------------------------------------------------------------------ drawing: warnings + assistant
@@ -587,7 +587,7 @@ final class IronHudExtras {
         int shown = 0;
         for (String s : list) {
             if (shown >= 4) break;
-            int tw = font.width(s);
+            int tw = HudFont.w(font, s);
             g.fill(cx - tw / 2 - 6, y - 2, cx + tw / 2 + 6, y + 10, IronHud.argb(0x300000, 150));
             IronHud.text(g, font, s, cx - tw / 2, y, IronHud.argb(RED, (int) (255 * flash)));
             y += 14;
@@ -609,11 +609,11 @@ final class IronHudExtras {
             int chars = (int) Math.min(m.text.length(), age / 22L);
             String shown = m.text.substring(0, Math.max(0, chars));
             String full = name + ":  " + m.text;
-            int tw = font.width(full);
+            int tw = HudFont.w(font, full);
             g.fill(cx - tw / 2 - 8, y - 3, cx + tw / 2 + 8, y + 11, IronHud.argb(0x000000, a / 3));
             g.fill(cx - tw / 2 - 8, y - 3, cx - tw / 2 - 6, y + 11, IronHud.argb(col, a));
             IronHud.text(g, font, name + ":", cx - tw / 2, y, IronHud.argb(col, a));
-            IronHud.text(g, font, shown, cx - tw / 2 + font.width(name + ":  "), y, IronHud.argb(WHITE, a));
+            IronHud.text(g, font, shown, cx - tw / 2 + HudFont.w(font, name + ":  "), y, IronHud.argb(WHITE, a));
             y -= 16;
         }
     }

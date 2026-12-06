@@ -310,11 +310,11 @@ public final class IronHud {
     }
 
     static void text(GuiGraphics g, Font font, String s, int x, int y, int c) {
-        g.drawString(font, s, x, y, c, false);
+        HudFont.draw(g, font, s, x, y, c, false);
     }
 
     static void textRight(GuiGraphics g, Font font, String s, int xRight, int y, int c) {
-        g.drawString(font, s, xRight - font.width(s), y, c, false);
+        HudFont.draw(g, font, s, xRight - HudFont.w(font, s), y, c, false);
     }
 
     // ------------------------------------------------------------------ frame + compass
@@ -359,7 +359,7 @@ public final class IronHud {
                     default -> "NW";
                 };
                 int lc = (deg == 0) ? argb(RED, a) : argb(col, a);
-                text(g, font, lab, x - font.width(lab) / 2, top - 2, lc);
+                text(g, font, lab, x - HudFont.w(font, lab) / 2, top - 2, lc);
             }
         }
         if (UsnConfig.CLIENT.modWaypoints.get()) {
@@ -369,9 +369,9 @@ public final class IronHud {
         g.fill(cx - 1, top + 18, cx + 2, top + 19, c);
         g.fill(cx, top + 19, cx + 1, top + 21, c);
         String b = Math.round(bearing) + "°";
-        text(g, font, b, cx - font.width(b) / 2, top + 23, c);
+        text(g, font, b, cx - HudFont.w(font, b) / 2, top + 23, c);
         String label = mode.label + " MODE" + (override == 0 ? "  [AUTO]" : "  [MANUAL]");
-        text(g, font, label, cx - font.width(label) / 2, top + 35, argb(col, 255));
+        text(g, font, label, cx - HudFont.w(font, label) / 2, top + 35, argb(col, 255));
     }
 
     // ------------------------------------------------------------------ radar
@@ -616,10 +616,10 @@ public final class IronHud {
                 g.fill(cx - bw / 2 + bw * i / 10, by, cx - bw / 2 + bw * i / 10 + 1, by + 5, argb(0x000000, 120));
             }
             String es = "SUIT ENERGY " + Math.round(en) + "%";
-            text(g, font, es, cx - font.width(es) / 2, by - 11, argb(ec, 255));
+            text(g, font, es, cx - HudFont.w(font, es) / 2, by - 11, argb(ec, 255));
         } else {
             String es = "SUIT ENERGY --";
-            text(g, font, es, cx - font.width(es) / 2, by - 4, argb(col, 150));
+            text(g, font, es, cx - HudFont.w(font, es) / 2, by - 4, argb(col, 150));
         }
 
         int y = h - 46;
@@ -627,14 +627,14 @@ public final class IronHud {
         String sp = "SPD " + kmh + " KM/H";
         float maxHp = Math.max(1.0F, p.getMaxHealth());
         String hp = "INTEGRITY " + Math.round(Mth.clamp(p.getHealth() / maxHp, 0.0F, 1.0F) * 100.0F) + "%";
-        text(g, font, a, cx - 120 - font.width(a) / 2, y, c);
-        text(g, font, sp, cx - font.width(sp) / 2, y, c);
-        text(g, font, hp, cx + 120 - font.width(hp) / 2, y, c);
+        text(g, font, a, cx - 120 - HudFont.w(font, a) / 2, y, c);
+        text(g, font, sp, cx - HudFont.w(font, sp) / 2, y, c);
+        text(g, font, hp, cx + 120 - HudFont.w(font, hp) / 2, y, c);
 
         BlockPos bp = p.blockPosition();
         String dim = level.dimension().location().getPath().replace('_', ' ').toUpperCase(java.util.Locale.ROOT);
         String xyz = "XYZ " + bp.getX() + "  " + bp.getY() + "  " + bp.getZ() + "   " + dim;
-        text(g, font, xyz, cx - font.width(xyz) / 2, y + 13, argb(col, 200));
+        text(g, font, xyz, cx - HudFont.w(font, xyz) / 2, y + 13, argb(col, 200));
         g.fill(cx - 160, y - 4, cx + 160, y - 3, argb(col, 60));
     }
 }
