@@ -90,12 +90,12 @@ final class StarkHud {
     }
 
     private static void scaled(GuiGraphics g, Font f, String s, int x, int y, float sc, int c, boolean center) {
-        g.pose().pushPose();
+        push(g);
         g.pose().translate(x, y, 0);
         g.pose().scale(sc, sc, 1f);
         int w = f.width(s);
         g.drawString(f, s, center ? -w / 2 : 0, 0, c, false);
-        g.pose().popPose();
+        pop(g);
     }
 
     private static void rectGlow(GuiGraphics g, int x1, int y1, int x2, int y2, int col, int alpha) {
@@ -152,6 +152,48 @@ final class StarkHud {
         }
     }
 
+    static int depth;
+    private static final java.util.Set<String> REPORTED = new java.util.HashSet<>();
+
+    /** Runs one panel; a bug in it is logged once and drawn as nothing, instead of taking the whole HUD down. */
+    private static void safe(GuiGraphics g, String id, Runnable r) {
+        int d0 = depth;
+        try {
+            r.run();
+        } catch (Throwable t) {
+            while (depth > d0) {
+                g.pose().popPose();
+                depth--;
+            }
+            com.mojang.blaze3d.systems.RenderSystem.setShaderColor(1f, 1f, 1f, 1f);
+            if (REPORTED.add(id)) {
+                com.universalspacenav.UniversalSpaceNavigation.LOGGER.error("Stark HUD panel '" + id + "' failed", t);
+            }
+            ERRORS = id + ": " + t.getClass().getSimpleName();
+        }
+    }
+
+    static String ERRORS;
+
+    static void push(GuiGraphics g) {
+        g.pose().pushPose();
+        depth++;
+    }
+
+    static void pop(GuiGraphics g) {
+        g.pose().popPose();
+        depth--;
+    }
+
+    /** After an error: pop whatever this HUD pushed and did not pop. */
+    static void unwind(GuiGraphics g) {
+        while (depth > 0) {
+            g.pose().popPose();
+            depth--;
+        }
+        depth = 0;
+    }
+
     private static boolean begin(GuiGraphics g, String id, int idx, int ax, int ay, float pw, float ph, float mx,
             float my, long el) {
         UsnConfig.Panel pc = UsnConfig.CLIENT.panels.get(id);
@@ -162,7 +204,7 @@ final class StarkHud {
         float y0 = ay < 0 ? my * k : ay > 0 ? H - my * k - ph * s : (H - ph * s) / 2f;
         x0 += pc.x().get() + ax * (1f - ap) * 40f;
         y0 += pc.y().get() + ay * (1f - ap) * 24f;
-        g.pose().pushPose();
+        push(g);
         g.pose().translate(x0, y0, 0);
         g.pose().scale(s, s, 1f);
         IronHud.setOpacity(baseOpacity * pc.alpha().get().floatValue() * ap);
@@ -170,7 +212,7 @@ final class StarkHud {
     }
 
     private static void end(GuiGraphics g) {
-        g.pose().popPose();
+        pop(g);
         IronHud.setOpacity(baseOpacity);
     }
 
@@ -206,62 +248,65 @@ final class StarkHud {
 
         if (cfg.helmetBorder.get()) IronHudStyle.visor(g, W, H, cfg.borderColor.get(), now);
 
-        if (cfg.modReticle.get()) reticle(g, col, now);
+        if (cfg.modReticle.get()) safe(g, "reticle", () -> reticle(g, col, now));
 
         int idx = 0;
         if (cfg.modJarvis.get() && begin(g, "jarvis", idx++, -1, -1, 200, 92, 8, 8, el)) {
-            jarvis(g, font, col, p, now, energy, mode);
+            safe(g, "jarvis", () -> jarvis(g, font, col, p, now, energy, mode));
             end(g);
         }
         if (cfg.modCompass.get() && begin(g, "compass", idx++, 0, -1, 330, 66, 0, 6, el)) {
-            compass(g, font, col, p, level, mode, override, now);
+            safe(g, "compass", () -> compass(g, font, col, p, level, mode, override, now));
             end(g);
         }
         if (cfg.modInfo.get() && begin(g, "info", idx++, 1, -1, 190, 66, 8, 8, el)) {
-            info(g, font, col, p, level);
+            safe(g, "info", () -> info(g, font, col, p, level));
             end(g);
         }
         if (cfg.modDiagnostics.get() && begin(g, "diagnostics", idx++, -1, -1, 190, 132, 8, 106, el)) {
-            diagnostics(g, font, col, p, now);
+            safe(g, "diagnostics", () -> diagnostics(g, font, col, p, now));
             end(g);
         }
         if (cfg.modRadar.get() && begin(g, "radar", idx++, -1, 1, 190, 104, 8, 134, el)) {
-            radar(g, font, col, p, now);
+            safe(g, "radar", () -> radar(g, font, col, p, now));
             end(g);
         }
         if (cfg.ironHudTerrain.get() && mode != IronHudExtras.Mode.STEALTH
                 && begin(g, "terrain", idx++, -1, 1, 190, 56, 8, 74, el)) {
-            panel(g, 0, 0, 190, 56, col, 6);
-            g.pose().pushPose();
-            g.pose().translate(5, 14, 0);
-            IronHudTerrain.render(mc, g, font, col, p, level, 180, 38);
-            g.pose().popPose();
-            txt(g, font, "TERRAIN SCAN", 7, 3, a(WHITE, 240));
+            safe(g, "terrain", () -> {
+                panel(g, 0, 0, 190, 56, col, 6);
+                push(g);
+                g.pose().translate(5, 14, 0);
+                IronHudTerrain.render(mc, g, font, col, p, level, 180, 38);
+                pop(g);
+                txt(g, font, "TERRAIN SCAN", 7, 3, a(WHITE, 240));
+            });
             end(g);
         }
         if (cfg.modEnvironment.get() && begin(g, "environment", idx++, -1, 1, 190, 66, 8, 8, el)) {
-            environment(g, font, col, p, level, mode);
+            safe(g, "environment", () -> environment(g, font, col, p, level, mode));
             end(g);
         }
         if (cfg.modReactor.get() && begin(g, "reactor", idx++, 0, 1, 400, 124, 0, 62f / k, el)) {
-            reactor(g, font, col, p, now, mode);
+            safe(g, "reactor", () -> reactor(g, font, col, p, now, mode));
             end(g);
         }
         boolean side = cfg.modSidePanel.get();
         if (side && cfg.modTarget.get() && begin(g, "target", idx++, 1, -1, 190, 112, 8, 80, el)) {
-            targetLock(g, font, col, p, level, target, now);
+            safe(g, "targetLock", () -> targetLock(g, font, col, p, level, target, now));
             end(g);
         }
         if (side && cfg.modWeapons.get() && begin(g, "weapons", idx++, 1, -1, 190, 112, 8, 198, el)) {
-            weapons(g, font, col, p, now);
+            safe(g, "weapons", () -> weapons(g, font, col, p, now));
             end(g);
         }
         if (cfg.modScanner.get() && begin(g, "scanner", idx, 1, 1, 190, 92, 8, 8, el)) {
-            scanner(g, font, col, p, level);
+            safe(g, "scanner", () -> scanner(g, font, col, p, level));
             end(g);
         }
 
-        if (cfg.modWarnings.get()) warnings(g, font, p, energy, mode, now);
+        if (cfg.modWarnings.get()) safe(g, "warnings", () -> warnings(g, font, p, energy, mode, now));
+        if (ERRORS != null) g.drawString(font, "HUD panel error " + ERRORS, 6, H - 12, 0xFF5555, true);
         IronHud.setOpacity(baseOpacity);
     }
 
@@ -308,7 +353,7 @@ final class StarkHud {
             String[] m = log.get(i);
             long age = Long.parseLong(m[1]);
             String t = m[0];
-            int chars = (int) Math.min(t.length(), age / 20);
+            int chars = (int) Math.max(0L, Math.min((long) t.length(), age / 20));
             String s = "> " + t.substring(0, chars);
             while (f.width(s) > 186 && s.length() > 4) s = s.substring(0, s.length() - 1);
             boolean newest = i == log.size() - 1;

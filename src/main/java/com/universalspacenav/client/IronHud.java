@@ -135,9 +135,7 @@ public final class IronHud {
             lastError = null;
         } catch (Throwable t) {
             // never crash the game; show the error on screen so it can be reported, and keep trying
-            var ps = g.pose();
-            int guard = 0;
-            while (!ps.clear() && guard++ < 64) ps.popPose();
+            StarkHud.unwind(g);
             setOpacity(1.0F);
             com.mojang.blaze3d.systems.RenderSystem.setShaderColor(1f, 1f, 1f, 1f);
             String msg = t.getClass().getSimpleName() + ": " + t.getMessage();

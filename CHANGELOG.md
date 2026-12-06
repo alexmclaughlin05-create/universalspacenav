@@ -149,3 +149,8 @@
 ## 0.1.41
 - Flight lean now hooks the player renderer's body rotation (like Create Lanterns) instead of a render event.
 - HUD errors are shown on screen and the HUD keeps trying, instead of switching itself off silently.
+
+## 0.1.42
+- FIXED: the Stark HUD crashed every frame (typing-effect text index went negative), so it never showed. Clamped.
+- Each HUD panel is now isolated: one failing panel no longer removes the rest, and the error is shown in red.
+- Fixed a crash in the HUD's error cleanup.
