@@ -169,3 +169,8 @@
 
 ## 0.1.46
 - Flight now uses an aircraft-style model like Create Lanterns' ring: W is throttle with momentum, heading turns towards your view, diving builds speed, S brakes, release W to hover; jump/sneak are vertical thrusters.
+
+## 0.1.47
+- Flight rebuilt as its own subsystem that reproduces the Create: Lanterns flight model: thrust that fades toward the gear's speed limit (sprint boosts), coasting, S to brake, hold S to halt to a hover, A/D strafe slowly and steer at cruising speed, velocity bends toward your view at a limited rate, jump/sneak climb gently.
+- Speed gears: double tap W to shift up, tap S to shift down (config flightGears, in blocks per second). Also configurable: flightAcceleration, flightBraking, flightTurnRate, flightBank, flightLeanSmoothing.
+- Body pose follows real velocity: climbing leans you head-up, diving head-down; banking follows turn rate. Marvel's own flight movement (jump/sneak thrust) and body tilt are neutralised while this is active.

@@ -3,40 +3,103 @@ package com.universalspacenav.client;
 import com.universalspacenav.UniversalSpaceNavigation;
 import com.universalspacenav.UsnConfig;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.player.Input;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.core.particles.ParticleTypes;
+import net.minecraft.network.chat.Component;
 import net.minecraft.util.Mth;
+import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.client.event.ClientTickEvent;
+import net.neoforged.neoforge.client.event.MovementInputUpdateEvent;
+import net.neoforged.neoforge.client.event.RenderFrameEvent;
+import net.neoforged.neoforge.event.tick.PlayerTickEvent;
+
+import java.util.ArrayList;
+import java.util.List;
 
 /**
- * Free 360 degree flight for the Marvel Iron Man suits (client side, you must be flying already).
- * W flies exactly where you look, including straight up and down, S backs up, A/D strafe.
- * Letting go of the keys makes you hover. Your body leans into the flight direction and thrusters glow.
+ * Iron Man suit flight, a dedicated subsystem.
+ *
+ * The flight model is a clean-room reproduction of how Create: Lanterns flies its ring bearer (no code copied; the
+ * behaviour was measured from the mod and re-implemented with our own structure):
+ *  - W thrusts along where you look. Acceleration falls off towards the gear's speed limit and is boosted when
+ *    sprinting. Letting go of W coasts, S brakes, holding S halts you to a hover.
+ *  - A / D strafe at low speed. Once you are cruising (about 45 blocks per second along your view) they steer instead,
+ *    turning you smoothly.
+ *  - Your velocity bends towards your view direction at a limited rate, so you carve turns instead of snapping.
+ *  - Jump / sneak climb and sink gently, most strongly while hovering.
+ *  - Speed gears: double tap W to shift up, tap S to shift down.
+ *  - Body pose follows the real velocity (climbing leans you up, diving leans you down), banking follows turn rate.
+ *
+ * Marvel's own flying is still what switches flight on and off (its chest "flying" flag / creative flight). While this
+ * system is active it owns the velocity: it clears the jump/sneak keys, which is the only thing Marvel's own flight
+ * movement reacts to, and it cancels Marvel's body tilt in the renderer (see FlightLeanMixin).
  */
 @EventBusSubscriber(modid = UniversalSpaceNavigation.MODID, value = Dist.CLIENT)
 public final class IronFlight {
+    // ---- model constants (blocks per tick unless noted) ----
+    private static final double TOP_LIMIT = 50.0D;
+    private static final double CRUISE = 2.5D;
+    private static final double BUILD = 0.06D;
+    private static final double ACCEL_FLOOR = 0.004D;
+    private static final double SPRINT_ACCEL = 1.6D;
+    private static final double OVERSPEED = 0.92D;
+    private static final double STOPPED = 0.05D;
+    private static final double GLIDE_FROM = 0.7D;
+    private static final double GLIDE_FULL = 1.5D;
+    private static final double THRUST = 0.048D;
+    private static final double SLIDE = 0.9D;
+    private static final double BRAKE = 0.84D;
+    private static final double HOLD = 0.86D;
+    private static final double COAST = 0.985D;
+    private static final double MAX_BACKWARD = 0.45D;
+    private static final double STEER = 0.1D;
+    private static final double CLIMB = 0.6D;
+    private static final double WATER_LIMIT = 1.25D;
+    private static final int DOUBLE_TAP = 7;
+    private static final int TAP = 5;
+
+    private record Keys(double forward, double left, int vertical, boolean sprint, boolean halt) {
+    }
+
+    // ---- state ----
+    private static Vec3 intended;
+    private static Vec3 prePos = Vec3.ZERO;
+    private static Vec3 vel = Vec3.ZERO;
+    private static int gear;
+    private static boolean wasActive;
+    private static boolean halted;
+    private static boolean rising;
+    private static int ticks;
+    private static int lastForwardPress = -1000;
+    private static int lastJumpPress = -1000;
+    private static boolean forwardWasDown;
+    private static boolean jumpWasDown;
+    private static int backHeld;
+    private static float turnRate;
+    private static float turned;
+
+    // pose
     private static float lean, leanPrev;
     private static float bank, bankPrev;
-    private static Vec3 vel = Vec3.ZERO;
-    private static Vec3 heading;
-    private static double throttle;
+    private static float pitchSmooth;
+    private static float soar;
 
     private IronFlight() {
     }
 
-    private static boolean flying(LocalPlayer p) {
-        if (!IronHud.wearingHelmet(p) || p.isPassenger() || p.isSpectator()) return false;
-        return p.getAbilities().flying || marvelFlying(p);
-    }
+    // =====================================================================================================
+    // activation (Marvel decides when you fly, we decide how)
+    // =====================================================================================================
 
     private static net.minecraft.core.component.DataComponentType<?> flyingType;
     private static boolean flyingLooked;
 
-    /** Marvel's suits fly with a "flying" flag on the chest piece, not the normal creative-flight flag. */
+    /** Marvel's suits keep a "flying" flag on the chest piece. */
     public static boolean marvelFlying(net.minecraft.world.entity.player.Player p) {
         try {
             if (!flyingLooked) {
@@ -52,90 +115,362 @@ public final class IronFlight {
         }
     }
 
+    private static boolean suitFlying(LocalPlayer p) {
+        if (!IronHud.wearingHelmet(p) || p.isPassenger() || p.isSpectator()) return false;
+        return p.getAbilities().flying || marvelFlying(p);
+    }
+
+    /** True while our flight model owns the player's velocity. */
+    private static boolean active(LocalPlayer p) {
+        if (!UsnConfig.CLIENT.ironFlight360.get()) return false;
+        if (!suitFlying(p)) return false;
+        return !p.isFallFlying() && !p.isInLava() && !p.hasEffect(MobEffects.LEVITATION)
+                && p.level().hasChunkAt(p.blockPosition());
+    }
+
+    // =====================================================================================================
+    // gears
+    // =====================================================================================================
+
+    private static double[] gearSpeeds() {
+        List<Integer> in = new ArrayList<>(UsnConfig.CLIENT.ironFlightGears.get());
+        in.removeIf(i -> i == null || i < 5);
+        if (in.isEmpty()) in.add(25);
+        in.sort(Integer::compare);
+        double[] out = new double[in.size()];
+        for (int i = 0; i < out.length; i++) out[i] = Math.min(TOP_LIMIT, in.get(i) / 20.0D);
+        return out;
+    }
+
+    private static int topGear() {
+        return gearSpeeds().length - 1;
+    }
+
+    /** Speed limit of the current gear in blocks per tick. */
+    private static double limit() {
+        double[] g = gearSpeeds();
+        return g[Mth.clamp(gear, 0, g.length - 1)];
+    }
+
+    public static int gear() {
+        return gear;
+    }
+
+    private static boolean shift(LocalPlayer p, int target) {
+        if (!active(p) || target < 0 || target > topGear() || target == gear) return false;
+        gear = target;
+        p.displayClientMessage(Component.literal(String.format("Thrusters  %d / %d   %d blocks/s", gear + 1,
+                topGear() + 1, Math.round(limit() * 20.0D))), true);
+        return true;
+    }
+
+    private static boolean halting() {
+        return backHeld > TAP && !halted;
+    }
+
+    // =====================================================================================================
+    // the model
+    // =====================================================================================================
+
+    private static double smooth(double t) {
+        t = Mth.clamp(t, 0.0D, 1.0D);
+        return t * t * (3.0D - 2.0D * t);
+    }
+
+    /** 0 while slow, 1 once you are flying properly; gates steering and thrust-vectoring. */
+    private static double glide(double speed) {
+        return smooth((speed - GLIDE_FROM) / (GLIDE_FULL - GLIDE_FROM));
+    }
+
+    /** 0 below ~45 blocks per second along your view, 1 at cruising speed: A/D steer instead of strafe. */
+    private static double turning(double ahead) {
+        return smooth((ahead - 0.9D * CRUISE) / (0.1D * CRUISE));
+    }
+
+    private static double ahead(Vec3 v, float yaw, float pitch) {
+        return Math.max(0.0D, v.dot(Vec3.directionFromRotation(pitch, yaw)));
+    }
+
+    /** Degrees per tick to turn the view with A / D. */
+    private static double turn(Vec3 v, float yaw, float pitch, Keys k) {
+        double a = ahead(v, yaw, pitch);
+        double rate = UsnConfig.CLIENT.ironFlightTurnRate.get();
+        return -Mth.clamp(k.left(), -1.0D, 1.0D) * rate * glide(a) * turning(a);
+    }
+
+    private static double build(double along, boolean sprint, double top) {
+        if (along >= top) return 0.0D;
+        double accel = Math.max(1.0D, along / CRUISE)
+                * (ACCEL_FLOOR + BUILD * (1.0D - along / Math.max(top, 1.0E-6D)))
+                * (sprint ? SPRINT_ACCEL : 1.0D)
+                * UsnConfig.CLIENT.ironFlightAcceleration.get();
+        return Math.min(accel, top - along);
+    }
+
+    private static Vec3 turnToward(Vec3 from, Vec3 to, double max) {
+        double d = Mth.clamp(from.dot(to), -1.0D, 1.0D);
+        if (Math.acos(d) <= max) return to;
+        Vec3 axis = from.cross(to);
+        if (axis.lengthSqr() < 1.0E-12D) {
+            axis = from.cross(new Vec3(0.0D, 1.0D, 0.0D));
+            if (axis.lengthSqr() < 1.0E-12D) axis = from.cross(new Vec3(1.0D, 0.0D, 0.0D));
+        }
+        axis = axis.normalize();
+        return from.scale(Math.cos(max)).add(axis.cross(from).scale(Math.sin(max))).normalize();
+    }
+
+    private static Vec3 step(Vec3 v, float yaw, float pitch, Keys k, double topIn, boolean water) {
+        double top = Mth.clamp(topIn, STOPPED, TOP_LIMIT);
+        if (water) top = Math.min(top, WATER_LIMIT);
+        double speed = v.length();
+        Vec3 look = Vec3.directionFromRotation(pitch, yaw);
+        boolean backing = v.dot(look) < 0.0D && speed <= MAX_BACKWARD + 1.0E-6D;
+        double fwd = Mth.clamp(k.forward(), -1.0D, 1.0D);
+
+        // hold S: brake to a hover
+        if (k.halt() && fwd < 0.0D && speed > STOPPED && !backing) {
+            Vec3 h = v.scale(UsnConfig.CLIENT.ironFlightBraking.get());
+            return h.length() < STOPPED ? Vec3.ZERO : h;
+        }
+
+        double g = glide(speed);
+        double t = turning(ahead(v, yaw, pitch));
+        Vec3 dir = (k.vertical() != 0 && g > 0.0D)
+                ? look.add(0.0D, k.vertical() * CLIMB * g, 0.0D).normalize() : look;
+        float yr = yaw * 0.017453292F;
+        Vec3 left = new Vec3(Mth.cos(yr), 0.0D, Mth.sin(yr));
+
+        // bend the velocity towards the view (keeping any strafe component)
+        Vec3 bent = v;
+        if (g > 0.0D) {
+            double along = k.left() != 0.0D ? v.dot(left) * (1.0D - t) : 0.0D;
+            Vec3 rem = v.subtract(left.scale(along));
+            double len = rem.length();
+            if (len > 1.0E-6D) {
+                bent = turnToward(rem.scale(1.0D / len), dir, STEER * g).scale(len).add(left.scale(along));
+            }
+        }
+
+        // thrust axis: where you look (flat when hovering with no input)
+        Vec3 axis = (g <= 0.0D && fwd == 0.0D) ? Vec3.directionFromRotation(0.0F, yaw) : dir;
+        double along = bent.dot(axis);
+        Vec3 perp = bent.subtract(axis.scale(along));
+
+        if (fwd > 0.0D) {
+            along += build(along, k.sprint(), top) * fwd;
+        } else if (fwd < 0.0D) {
+            along = Math.max(-MAX_BACKWARD, (along > 0.0D ? along * BRAKE : along) - THRUST * -fwd);
+        } else {
+            along *= Mth.lerp(g, HOLD, COAST);
+        }
+
+        Vec3 side = left.scale(Mth.clamp(k.left(), -1.0D, 1.0D) * (1.0D - 0.75D * g * t));
+        double vert = k.vertical() * (1.0D - g);
+        boolean input = side.lengthSqr() > 1.0E-6D || Math.abs(vert) > 1.0E-6D;
+        double slide = input ? SLIDE : Mth.lerp(g, HOLD, SLIDE);
+        perp = perp.scale(slide).add(side.scale(THRUST)).add(0.0D, vert * THRUST, 0.0D);
+
+        Vec3 result = axis.scale(along).add(perp);
+        double len = result.length();
+        if (len <= top) return result;
+        double over = Math.min(speed, len) - top;
+        double cap = Math.min(TOP_LIMIT, Math.max(top, top + over * (water ? 0.8D / (1.0D + 0.02D * Math.max(0.0D, over)) : OVERSPEED)));
+        return result.scale(cap / len);
+    }
+
+    // =====================================================================================================
+    // Minecraft hooks
+    // =====================================================================================================
+
+    /** Vanilla adds its own small air acceleration right after this event; we subtract it so ours is exact. */
+    private static Vec3 airControl(LocalPlayer p, Input in) {
+        float use = p.isUsingItem() && !p.isPassenger() ? 0.2F : 1.0F;
+        Vec3 inp = new Vec3(in.leftImpulse * use * 0.98F, 0.0D, in.forwardImpulse * use * 0.98F);
+        if (inp.lengthSqr() < 1.0E-7D) return Vec3.ZERO;
+        float s = p.getAbilities().flying
+                ? p.getAbilities().getFlyingSpeed() * (p.isSprinting() ? 2.0F : 1.0F)
+                : (p.isSprinting() ? 0.026F : 0.02F);
+        Vec3 m = (inp.lengthSqr() > 1.0D ? inp.normalize() : inp).scale(s);
+        float sin = Mth.sin(p.getYRot() * 0.017453292F);
+        float cos = Mth.cos(p.getYRot() * 0.017453292F);
+        return new Vec3(m.x * cos - m.z * sin, m.y, m.z * cos + m.x * sin);
+    }
+
+    @SubscribeEvent
+    public static void onMovementInput(MovementInputUpdateEvent e) {
+        if (!(e.getEntity() instanceof LocalPlayer p)) return;
+        turnBy(p, 1.0F);
+        turnRate = 0.0F;
+        intended = null;
+        if (!active(p)) {
+            rising = false;
+            return;
+        }
+        Input in = e.getInput();
+        rising = in.jumping;
+        int vertical = (in.jumping ? 1 : 0) - (in.shiftKeyDown ? 1 : 0);
+        // Marvel's own flight movement only reacts to these two keys, we use them for climbing instead
+        in.jumping = false;
+        in.shiftKeyDown = false;
+        Vec3 cur = p.getDeltaMovement();
+        if (p.onGround()) {
+            if (vertical > 0) p.setDeltaMovement(cur.x, Math.max(cur.y, THRUST), cur.z);
+            return;
+        }
+        Keys k = new Keys(in.forwardImpulse, in.leftImpulse, vertical, p.isSprinting(), halting());
+        turnRate = (float) turn(cur, p.getYRot(), p.getXRot(), k);
+        turned = 0.0F;
+        Vec3 out = step(cur, p.getYRot() + turnRate, p.getXRot(), k, limit(), p.isInWater());
+        intended = out;
+        prePos = p.position();
+        p.setDeltaMovement(out.subtract(airControl(p, in)));
+    }
+
+    @SubscribeEvent
+    public static void onPlayerTick(PlayerTickEvent.Post e) {
+        if (!(e.getEntity() instanceof LocalPlayer p) || p != Minecraft.getInstance().player) return;
+        if (intended == null || !active(p)) return;
+        Vec3 moved = p.position().subtract(prePos);
+        Vec3 v = intended;
+        // anything we flew into takes the speed out of that direction, so momentum is honest
+        double vx = Math.abs(moved.x) + 1.0E-4D < Math.abs(v.x) ? moved.x : v.x;
+        double vy = Math.abs(moved.y) + 1.0E-4D < Math.abs(v.y) ? moved.y : v.y;
+        double vz = Math.abs(moved.z) + 1.0E-4D < Math.abs(v.z) ? moved.z : v.z;
+        vel = new Vec3(vx, vy, vz);
+        p.setDeltaMovement(vel);
+        p.fallDistance = 0.0F;
+        if (halting() && vel.length() < STOPPED) halted = true;
+        intended = null;
+    }
+
+    /** Smoothly spread this tick's A/D turn over the rendered frames. */
+    private static void turnBy(LocalPlayer p, float f) {
+        float target = turnRate * Mth.clamp(f, 0.0F, 1.0F);
+        float d = target - turned;
+        turned = target;
+        if (d == 0.0F) return;
+        p.setYRot(p.getYRot() + d);
+        p.yRotO += d;
+        p.setYHeadRot(p.getYHeadRot() + d);
+    }
+
+    @SubscribeEvent
+    public static void onFrame(RenderFrameEvent.Pre e) {
+        LocalPlayer p = Minecraft.getInstance().player;
+        if (p == null || turnRate == 0.0F || Minecraft.getInstance().isPaused()) return;
+        turnBy(p, e.getPartialTick().getGameTimeDeltaPartialTick(false));
+    }
+
     @SubscribeEvent
     public static void tick(ClientTickEvent.Post e) {
+        ticks++;
         Minecraft mc = Minecraft.getInstance();
         LocalPlayer p = mc.player;
         leanPrev = lean;
         bankPrev = bank;
-        if (p == null || mc.isPaused() || !flying(p)) {
-            lean *= 0.7F;
-            bank *= 0.7F;
-            vel = Vec3.ZERO;
-            throttle = 0.0D;
-            heading = null;
+        if (p == null || mc.isPaused()) return;
+        boolean on = active(p);
+        if (on != wasActive) {
+            wasActive = on;
+            gear = 0;
+            halted = false;
+            backHeld = 0;
+            lastForwardPress = -1000;
+            if (on && p.onGround()) {
+                Vec3 d = p.getDeltaMovement();
+                if (d.y < 0.42D) p.setDeltaMovement(d.x, 0.42D, d.z);
+            }
+        }
+        if (!on) {
+            turnRate = 0.0F;
+            soar *= 0.8F;
+            pitchSmooth *= 0.8F;
+            lean = lean * 0.7F;
+            bank = bank * 0.7F;
+            forwardWasDown = false;
+            backHeld = 0;
+            jumpWasDown = mc.options.keyJump.isDown();
             return;
         }
-        var cfg = UsnConfig.CLIENT;
-        double speed = cfg.ironFlightSpeed.get();
-        if (p.isSprinting()) speed *= 1.8D;
+        if (gear > topGear()) gear = topGear();
 
-        if (cfg.ironFlight360.get() && mc.screen == null) {
-            // Aircraft-style flight (the way Create Lanterns' ring flies): W is throttle, you steer by looking, the
-            // heading turns towards your view at a limited rate, diving builds speed, climbing costs a little,
-            // letting go of W slows you to a hover and S brakes. Jump / sneak are vertical thrusters.
-            Vec3 look = p.getLookAngle();
-            Vec3 right = look.cross(new Vec3(0.0D, 1.0D, 0.0D));
-            right = right.lengthSqr() < 1.0E-6D ? Vec3.ZERO : right.normalize();
-            float fwd = p.input.forwardImpulse;
-            float side = p.input.leftImpulse;
-            double top = speed * 1.8D;
-            if (heading == null || heading.lengthSqr() < 0.5D) heading = look;
-            if (fwd > 0.0F) {
-                throttle += (top - throttle) * 0.075D;
-            } else if (fwd < 0.0F) {
-                throttle = Math.max(0.0D, throttle - 0.05D - throttle * 0.09D);
-            } else {
-                throttle *= 0.91D;
-                if (throttle < 0.02D) throttle = 0.0D;
-            }
-            double turn = Mth.clamp(0.36D - throttle * 0.28D, 0.10D, 0.36D);
-            if (fwd >= 0.0F && throttle > 0.0D) heading = heading.lerp(look, turn).normalize();
-            else if (throttle <= 0.0D) heading = look;
-            throttle += -heading.y * 0.014D;
-            throttle = Mth.clamp(throttle, 0.0D, top * 1.35D);
-            double vy = (p.input.jumping ? 1.0D : 0.0D) - (p.input.shiftKeyDown ? 1.0D : 0.0D);
-            Vec3 want = heading.scale(throttle).add(right.scale(-side * Math.min(0.32D, top * 0.35D)))
-                    .add(0.0D, vy * Math.max(0.4D, top * 0.6D), 0.0D);
-            vel = p.getDeltaMovement().lerp(want, 0.55D);
-            p.setDeltaMovement(vel);
-            p.fallDistance = 0.0F;
-        } else {
-            throttle = 0.0D;
+        // speed gears: double tap W up, tap S down, hold S to brake to a hover
+        boolean noScreen = mc.screen == null;
+        boolean fwdDown = noScreen && mc.options.keyUp.isDown();
+        boolean backDown = noScreen && mc.options.keyDown.isDown();
+        if (fwdDown && !forwardWasDown) {
+            if (ticks - lastForwardPress <= DOUBLE_TAP && shift(p, gear + 1)) lastForwardPress = -1000;
+            else lastForwardPress = ticks;
         }
+        forwardWasDown = fwdDown;
+        if (backDown) {
+            backHeld++;
+        } else {
+            if (backHeld > 0 && backHeld <= TAP) shift(p, gear - 1);
+            backHeld = 0;
+            halted = false;
+        }
+        // double tap jump still lands you, like normal Marvel / creative flight
+        boolean jumpDown = noScreen && mc.options.keyJump.isDown();
+        if (jumpDown && !jumpWasDown) {
+            if (ticks - lastJumpPress <= DOUBLE_TAP && p.getAbilities().flying) {
+                p.getAbilities().flying = false;
+                p.onUpdateAbilities();
+                lastJumpPress = -1000;
+            } else {
+                lastJumpPress = ticks;
+            }
+        }
+        jumpWasDown = jumpDown;
 
+        poseAndEffects(p, mc);
+    }
+
+    // =====================================================================================================
+    // body orientation (follows the real velocity) and effects
+    // =====================================================================================================
+
+    private static void poseAndEffects(LocalPlayer p, Minecraft mc) {
+        var cfg = UsnConfig.CLIENT;
         Vec3 v = p.getDeltaMovement();
         double sp = v.length();
-        float frac = (float) Mth.clamp(sp / Math.max(0.2D, cfg.ironFlightSpeed.get()), 0.0D, 1.3D);
-        float leanTarget = 0.0F;
-        if (cfg.ironFlightLean.get() && sp > 0.08D) {
-            double pitchDeg = Math.toDegrees(Math.asin(Mth.clamp(v.y / sp, -1.0D, 1.0D)));
-            // moving forward (relative to where the body faces) leans in, backing up leans a little the other way
-            double yaw = Math.toRadians(p.yBodyRot);
-            double fwdDot = v.x * -Math.sin(yaw) + v.z * Math.cos(yaw);
-            double dir = Mth.clamp(fwdDot / Math.max(0.05D, Math.hypot(v.x, v.z)), -1.0D, 1.0D);
-            float lf = (float) Mth.clamp(80.0D - pitchDeg * 0.9D, 15.0D, 110.0D);
-            leanTarget = (float) (dir >= 0.0D ? frac * lf * Math.max(dir, 0.25D) : frac * -20.0D);
-            if (Math.hypot(v.x, v.z) < 0.05D) leanTarget = (float) Mth.clamp(-pitchDeg * 0.3D + 20.0D, 0.0D, 30.0D) * frac;
-        }
-        lean = Mth.lerp(0.25F, lean, leanTarget);
-        // bank into turns, like an aircraft: roll follows how fast you are turning
-        float yawRate = Mth.wrapDegrees(p.getYRot() - p.yRotO);
-        float bankTarget = cfg.ironFlightLean.get() && sp > 0.15D ? Mth.clamp(yawRate * 2.2F * frac, -50.0F, 50.0F) : 0.0F;
-        bank = Mth.lerp(0.18F, bank, bankTarget);
+        double vh = Math.hypot(v.x, v.z);
+        float k = cfg.ironFlightLeanSmoothing.get().floatValue();
 
-        if (cfg.ironFlightLean.get() && sp > 0.15D && p.level().isClientSide) {
-            var r = p.getRandom();
-            double x = p.getX();
-            double y = p.getY();
-            double z = p.getZ();
-            for (int i = 0; i < 2; i++) {
-                p.level().addParticle(ParticleTypes.SOUL_FIRE_FLAME, x + (r.nextDouble() - 0.5D) * 0.3D, y + 0.1D,
-                        z + (r.nextDouble() - 0.5D) * 0.3D, -v.x * 0.2D, -0.08D - sp * 0.1D, -v.z * 0.2D);
+        if (cfg.ironFlightLean.get()) {
+            float pitchTarget = sp > 0.3D ? (float) Math.toDegrees(Mth.clamp(Math.atan2(v.y, vh), -1.4D, 1.4D)) : 0.0F;
+            pitchSmooth += (pitchTarget - pitchSmooth) * k;
+            float soarTarget = (float) smooth((sp - 0.85D) / (1.6D - 0.85D));
+            soar += (soarTarget - soar) * 0.2F;
+            // slow flight: a little lean into the way you are drifting, upright when hovering
+            double yaw = Math.toRadians(p.getYRot());
+            double along = v.x * -Math.sin(yaw) + v.z * Math.cos(yaw);
+            float slow = (float) Mth.clamp(along * 40.0D, -15.0D, 28.0D);
+            // fast flight: body axis lined up with the velocity, so climbing means head up and diving means head down
+            float fast = Mth.clamp(90.0F - pitchSmooth, -20.0F, 170.0F);
+            float target = Mth.lerp(soar, slow, fast);
+            lean += (target - lean) * k;
+            double frac = Mth.clamp(sp / CRUISE, 0.0D, 1.0D);
+            float yawRate = Mth.wrapDegrees(p.getYRot() - p.yRotO);
+            float bankTarget = (float) Mth.clamp(yawRate * 3.0F * frac * cfg.ironFlightBank.get(), -45.0D, 45.0D);
+            bank += (bankTarget - bank) * 0.25F;
+
+            if (sp > 0.15D && p.level().isClientSide) {
+                var r = p.getRandom();
+                double x = p.getX();
+                double y = p.getY();
+                double z = p.getZ();
+                for (int i = 0; i < 2; i++) {
+                    p.level().addParticle(ParticleTypes.SOUL_FIRE_FLAME, x + (r.nextDouble() - 0.5D) * 0.3D, y + 0.1D,
+                            z + (r.nextDouble() - 0.5D) * 0.3D, -v.x * 0.2D, -0.08D - sp * 0.1D, -v.z * 0.2D);
+                }
+                if (r.nextInt(3) == 0) {
+                    p.level().addParticle(ParticleTypes.END_ROD, x, y + 0.2D, z, -v.x * 0.1D, -0.05D, -v.z * 0.1D);
+                }
             }
-            if (r.nextInt(3) == 0) {
-                p.level().addParticle(ParticleTypes.END_ROD, x, y + 0.2D, z, -v.x * 0.1D, -0.05D, -v.z * 0.1D);
-            }
+        } else {
+            lean *= 0.7F;
+            bank *= 0.7F;
         }
     }
 
@@ -147,7 +482,7 @@ public final class IronFlight {
         return Math.abs(b) > 0.5F ? b : 0.0F;
     }
 
-    /** Body lean in degrees for the local player (0 for anyone else), used by the player-renderer mixin. */
+    /** Body lean in degrees from upright for the local player (0 for anyone else), used by the renderer mixin. */
     public static float leanFor(net.minecraft.world.entity.player.Player pl, float partial) {
         Minecraft mc = Minecraft.getInstance();
         if (mc.player == null || pl != mc.player) return 0.0F;

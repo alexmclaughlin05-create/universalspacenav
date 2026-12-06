@@ -177,6 +177,12 @@ public final class UsnConfig {
         public final ModConfigSpec.BooleanValue ironFlight360;
         public final ModConfigSpec.DoubleValue ironFlightSpeed;
         public final ModConfigSpec.BooleanValue ironFlightLean;
+        public final ModConfigSpec.ConfigValue<java.util.List<? extends Integer>> ironFlightGears;
+        public final ModConfigSpec.DoubleValue ironFlightAcceleration;
+        public final ModConfigSpec.DoubleValue ironFlightBraking;
+        public final ModConfigSpec.DoubleValue ironFlightTurnRate;
+        public final ModConfigSpec.DoubleValue ironFlightBank;
+        public final ModConfigSpec.DoubleValue ironFlightLeanSmoothing;
         public final ModConfigSpec.BooleanValue modRadar;
         public final ModConfigSpec.BooleanValue modDiagnostics;
         public final ModConfigSpec.BooleanValue modSidePanel;
@@ -229,12 +235,25 @@ public final class UsnConfig {
             ironHudCall = b.comment("What the assistant calls you.").define("assistantCallsYou", "sir");
             ironHudOpacity = b.comment("How solid the HUD is (1.0 = fully visible, 0.3 = very faint).")
                     .defineInRange("opacity", 1.0D, 0.2D, 1.0D);
-            ironFlight360 = b.comment("Free 360 degree flight with the Iron Man suits: W flies where you look (up and down too), S backs up, A/D strafe, jump/sneak rise and sink.")
+            ironFlight360 = b.comment("Create: Lanterns style flight for the Iron Man suits (W thrust, A/D steer, jump/sneak climb, double tap W / tap S to change gear, hold S to brake). Off = Marvel normal flight.")
                     .define("flight360", true);
             ironFlightSpeed = b.comment("Speed of 360 degree flight in blocks per tick (0.5 = about 10 blocks per second).")
                     .defineInRange("flightSpeed", 0.55D, 0.1D, 3.0D);
             ironFlightLean = b.comment("Tilt your body into the flight direction and show thruster flames.")
                     .define("flightLean", true);
+            ironFlightGears = b.comment("Flight speed gears in blocks per second, slowest first. Double tap forward to shift up, tap back to shift down. 20 blocks per second = 1.0 per tick; keep the top gear at or under 200 on multiplayer servers.")
+                    .defineList("flightGears", java.util.List.of(25, 50, 75, 100, 150, 180), () -> 25,
+                            o -> o instanceof Integer i && i >= 5 && i <= 1000);
+            ironFlightAcceleration = b.comment("How hard the thrusters push when you hold forward (1.0 = Create: Lanterns default).")
+                    .defineInRange("flightAcceleration", 1.0D, 0.1D, 10.0D);
+            ironFlightBraking = b.comment("Speed kept each tick while holding back to brake (0.55 = Lanterns default, lower stops faster).")
+                    .defineInRange("flightBraking", 0.55D, 0.1D, 0.95D);
+            ironFlightTurnRate = b.comment("Most degrees per tick A/D can turn you at cruising speed (4.5 = Lanterns default).")
+                    .defineInRange("flightTurnRate", 4.5D, 0.5D, 15.0D);
+            ironFlightBank = b.comment("How far the body rolls into turns (1.0 = normal, 0 = never roll).")
+                    .defineInRange("flightBank", 1.0D, 0.0D, 2.0D);
+            ironFlightLeanSmoothing = b.comment("How quickly the body follows the flight direction (0.1 = slow and floaty, 0.6 = snappy).")
+                    .defineInRange("flightLeanSmoothing", 0.3D, 0.05D, 0.8D);
             helmetBorder = b.comment("Draw the Iron Man helmet border around the screen.").define("helmetBorder", true);
             borderColor = b.comment("Helmet border colour as a 24-bit number (default red = 13115434).")
                     .defineInRange("borderColor", 0xC8202A, 0, 0xFFFFFF);

@@ -23,7 +23,7 @@ public abstract class FlightPoseMixin<T extends LivingEntity> extends HumanoidMo
         float l = IronFlight.leanFor(entity instanceof net.minecraft.world.entity.player.Player pl ? pl : null, 1.0F);
         if (l < 20.0F) return;
         float f = Math.min(1.0F, (l - 20.0F) / 40.0F);
-        float rad = l * 0.017453292F;
+        float rad = Math.min(l, 100.0F) * 0.017453292F;
         this.head.xRot -= rad * 0.85F * f;
         this.hat.xRot = this.head.xRot;
         this.rightArm.xRot += (0.25F - this.rightArm.xRot) * f;
