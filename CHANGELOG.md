@@ -180,3 +180,6 @@
 
 ## 0.1.49
 - HUD: smooth Rajdhani typeface instead of the pixel font, glowing cut-corner vector panels, thin visor rim instead of the blocky helmet bars, and the terrain scan is now a glowing 3D wireframe mesh.
+
+## 0.1.50
+- Suit diagnostics: the stick figure is replaced by a plated Iron Man silhouette, each part glowing in its own integrity colour.

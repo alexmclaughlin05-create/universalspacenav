@@ -126,6 +126,22 @@ final class StarkHud {
         HudGfx.end();
     }
 
+    /** One armour plate: translucent fill, glowing edge. mirror = the same plate on the other side of the body. */
+    private static void plate(float cx, float y, float[][] pts, int colour, boolean mirror) {
+        int n = pts.length;
+        float[] xs = new float[n];
+        float[] ys = new float[n];
+        for (int i = 0; i < n; i++) {
+            xs[i] = cx + (mirror ? -pts[i][0] : pts[i][0]);
+            ys[i] = y + pts[i][1];
+        }
+        HudGfx.fan(xs, ys, HudGfx.fade(colour, 0.22f), HudGfx.fade(colour, 0.08f));
+        for (int i = 0; i < n; i++) {
+            int j = (i + 1) % n;
+            HudGfx.glowLine(xs[i], ys[i], xs[j], ys[j], 1.0f, HudGfx.fade(colour, 0.9f), HudGfx.fade(colour, 0.9f));
+        }
+    }
+
     private static void header(GuiGraphics g, Font f, String s, int x, int y, int col, int width) {
         bold(g, f, s, x, y, a(WHITE, 255));
         g.fill(x, y + 11, x + width, y + 12, a(col, 110));
@@ -474,31 +490,37 @@ final class StarkHud {
         int cx = 36, y = 22;
         int ch = a(partColor(pc[0], col), 230), cb = a(partColor(pc[1], col), 230), cl = a(partColor(pc[2], col), 230),
                 cf = a(partColor(pc[3], col), 230);
-        // simplified suit outline
-        IronHud.ellipse(g, cx, y + 8, 5, 6, ch, 22);
-        g.fill(cx - 1, y + 14, cx + 2, y + 18, ch);
-        IronHud.line(g, cx - 15, y + 20, cx + 15, y + 20, cb);
-        IronHud.line(g, cx - 13, y + 20, cx - 9, y + 46, cb);
-        IronHud.line(g, cx + 13, y + 20, cx + 9, y + 46, cb);
-        IronHud.line(g, cx - 9, y + 46, cx + 9, y + 46, cb);
-        IronHud.line(g, cx - 15, y + 20, cx - 21, y + 40, cb);
-        IronHud.line(g, cx - 21, y + 40, cx - 23, y + 58, cb);
-        IronHud.line(g, cx + 15, y + 20, cx + 21, y + 40, cb);
-        IronHud.line(g, cx + 21, y + 40, cx + 23, y + 58, cb);
-        triangle(g, cx, y + 31, 4, a(WHITE, (int) (150 + 90 * Mth.sin(now * 0.005f))));
-        IronHud.line(g, cx - 9, y + 46, cx - 11, y + 72, cl);
-        IronHud.line(g, cx - 11, y + 72, cx - 10, y + 88, cl);
-        IronHud.line(g, cx - 1, y + 46, cx - 2, y + 72, cl);
-        IronHud.line(g, cx - 2, y + 72, cx - 3, y + 88, cl);
-        IronHud.line(g, cx + 9, y + 46, cx + 11, y + 72, cl);
-        IronHud.line(g, cx + 11, y + 72, cx + 10, y + 88, cl);
-        IronHud.line(g, cx + 1, y + 46, cx + 2, y + 72, cl);
-        IronHud.line(g, cx + 2, y + 72, cx + 3, y + 88, cl);
-        IronHud.line(g, cx - 14, y + 90, cx - 3, y + 90, cf);
-        IronHud.line(g, cx + 14, y + 90, cx + 3, y + 90, cf);
-        // scanning line over the body
-        int sy = y + (int) ((Math.sin(now * 0.002) * 0.5 + 0.5) * 90);
-        g.fill(cx - 26, sy, cx + 26, sy + 1, a(WHITE, 60));
+        // armour silhouette: every plate is its own glowing polygon, coloured by that part's integrity
+        final float[][] helmet = {{-6, 0}, {6, 0}, {8, 6}, {7, 13}, {3, 17}, {-3, 17}, {-7, 13}, {-8, 6}};
+        final float[][] neck = {{-3, 17}, {3, 17}, {3, 20}, {-3, 20}};
+        final float[][] chest = {{-16, 20}, {16, 20}, {13, 36}, {8, 46}, {-8, 46}, {-13, 36}};
+        final float[][] waist = {{-8, 46}, {8, 46}, {10, 54}, {-10, 54}};
+        final float[][] pauldron = {{-20, 21}, {-14, 19}, {-15, 28}, {-21, 29}};
+        final float[][] upperArm = {{-21, 29}, {-15, 28}, {-14, 42}, {-20, 43}};
+        final float[][] foreArm = {{-20, 43}, {-14, 42}, {-14, 58}, {-19, 60}};
+        final float[][] hand = {{-19, 60}, {-14, 58}, {-14, 64}, {-18, 65}};
+        final float[][] thigh = {{-10, 54}, {-1, 54}, {-2, 72}, {-10, 72}};
+        final float[][] shin = {{-10, 72}, {-2, 72}, {-3, 88}, {-10, 88}};
+        final float[][] boot = {{-11, 88}, {-3, 88}, {-2, 94}, {-13, 94}};
+        HudGfx.begin(g);
+        plate(cx, y, helmet, ch, false);
+        plate(cx, y, neck, cb, false);
+        plate(cx, y, chest, cb, false);
+        plate(cx, y, waist, cb, false);
+        for (float[][] part : new float[][][] {pauldron, upperArm, foreArm, hand, thigh, shin, boot}) {
+            int pcol = part == thigh || part == shin ? cl : part == boot ? cf : cb;
+            plate(cx, y, part, pcol, false);
+            plate(cx, y, part, pcol, true);
+        }
+        // visor slit and centre line
+        HudGfx.line(cx - 4.5f, y + 8, cx + 4.5f, y + 8, 1.4f, a(WHITE, 200));
+        HudGfx.line(cx, y + 20, cx, y + 46, 1.0f, a(col, 70));
+        float sy = y + (float) ((Math.sin(now * 0.002) * 0.5 + 0.5) * 94);
+        HudGfx.line(cx - 26, sy, cx + 26, sy, 1.2f, a(WHITE, 90), a(WHITE, 20));
+        HudGfx.end();
+        // arc reactor
+        IronHud.ellipse(g, cx, y + 31, 5, 5, a(WHITE, 220), 18);
+        triangle(g, cx, y + 31, 3, a(WHITE, (int) (170 + 80 * Mth.sin(now * 0.005f))));
         // bars
         for (int i = 0; i < 4; i++) {
             float target = pc[i] < 0 ? 0f : pc[i] / 100f;
