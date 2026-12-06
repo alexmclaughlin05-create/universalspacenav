@@ -202,3 +202,6 @@
 
 ## 0.1.54
 - Flight body lean now measures velocity against the way the body faces, so moving backwards or sideways-back leans head-first the way you travel instead of lying face-down facing the wrong way.
+
+## 0.1.55
+- New config flightVerticalSpeed (default 3.0): faster climbing and descending with Space/Shift, also stronger climb while moving.

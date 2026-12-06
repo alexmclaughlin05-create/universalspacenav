@@ -236,7 +236,7 @@ public final class IronFlight {
         double g = glide(speed);
         double t = turning(ahead(v, yaw, pitch));
         Vec3 dir = (k.vertical() != 0 && g > 0.0D)
-                ? look.add(0.0D, k.vertical() * CLIMB * g, 0.0D).normalize() : look;
+                ? look.add(0.0D, k.vertical() * CLIMB * Math.min(2.0D, UsnConfig.CLIENT.ironFlightVertical.get()) * g, 0.0D).normalize() : look;
         float yr = yaw * 0.017453292F;
         Vec3 left = new Vec3(Mth.cos(yr), 0.0D, Mth.sin(yr));
 
@@ -268,7 +268,7 @@ public final class IronFlight {
         double vert = k.vertical() * (1.0D - g);
         boolean input = side.lengthSqr() > 1.0E-6D || Math.abs(vert) > 1.0E-6D;
         double slide = input ? SLIDE : Mth.lerp(g, HOLD, SLIDE);
-        perp = perp.scale(slide).add(side.scale(THRUST)).add(0.0D, vert * THRUST, 0.0D);
+        perp = perp.scale(slide).add(side.scale(THRUST)).add(0.0D, vert * THRUST * UsnConfig.CLIENT.ironFlightVertical.get(), 0.0D);
 
         Vec3 result = axis.scale(along).add(perp);
         double len = result.length();

@@ -182,6 +182,7 @@ public final class UsnConfig {
         public final ModConfigSpec.DoubleValue ironFlightBraking;
         public final ModConfigSpec.DoubleValue ironFlightTurnRate;
         public final ModConfigSpec.DoubleValue ironFlightBank;
+        public final ModConfigSpec.DoubleValue ironFlightVertical;
         public final ModConfigSpec.DoubleValue ironFlightLeanSmoothing;
         public final ModConfigSpec.BooleanValue modRadar;
         public final ModConfigSpec.BooleanValue modDiagnostics;
@@ -252,6 +253,8 @@ public final class UsnConfig {
                     .defineInRange("flightTurnRate", 4.5D, 0.5D, 15.0D);
             ironFlightBank = b.comment("How far the body rolls into turns (1.0 = normal, 0 = never roll).")
                     .defineInRange("flightBank", 1.0D, 0.0D, 2.0D);
+            ironFlightVertical = b.comment("How fast Space (up) and Shift (down) move you vertically (1.0 = Lanterns default, 3.0 = about 29 blocks/s).")
+                    .defineInRange("flightVerticalSpeed", 3.0D, 0.5D, 10.0D);
             ironFlightLeanSmoothing = b.comment("How quickly the body follows the flight direction (0.1 = slow and floaty, 0.6 = snappy).")
                     .defineInRange("flightLeanSmoothing", 0.3D, 0.05D, 0.8D);
             helmetBorder = b.comment("Draw the Iron Man helmet border around the screen.").define("helmetBorder", true);
