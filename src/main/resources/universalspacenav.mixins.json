@@ -28,6 +28,7 @@
     "client.FlightLeanMixin",
     "client.MarvelLegacyKeysOffMixin",
     "client.FlightPoseMixin",
-    "client.MarvelLegacyPowerHudHideMixin"
+    "client.MarvelLegacyPowerHudHideMixin",
+    "client.FirstPersonFlameMixin"
   ]
 }

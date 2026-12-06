@@ -195,3 +195,7 @@
 - Performance: compass ticks, energy segments and radar blips are drawn in one batch per texture instead of one draw call each; HUD text components are cached.
 - First-person thruster flame particles no longer spawn (they filled the view); still shown in third person.
 - Panels: thinner frame (12 unit corners), lighter backing and less glow.
+
+## 0.1.53
+- First person: Marvel's blocky orange suit flame particles within 6 blocks are dropped (that was the flame in front of the view).
+- Flight gauges: pitch ticks only at +/-20 and +/-30, reticle fainter, so the middle stays clear.

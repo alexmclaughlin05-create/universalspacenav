@@ -847,7 +847,7 @@ final class StarkHud {
     /** Pack targeting reticle: soft corner brackets and tick marks around the middle, nothing in the centre. */
     private static void reticle(GuiGraphics g, int col, long now) {
         float size = 96f * k;
-        HudTex.draw(g, "targeting_reticle", W / 2f - size / 2f, H / 2f - size / 2f, size, size, col, 0.6f);
+        HudTex.draw(g, "targeting_reticle", W / 2f - size / 2f, H / 2f - size / 2f, size, size, col, 0.3f);
     }
 
     // ------------------------------------------------------------------ attitude (pitch + roll)
@@ -870,14 +870,14 @@ final class StarkHud {
         g.pose().translate(cx, cy, 0);
         g.pose().mulPose(com.mojang.math.Axis.ZP.rotationDegrees(roll));
         HudTex.draw(g, "flight_roll_ring", -ringSize / 2f, -ringSize / 2f, ringSize, ringSize, col, 0.85f * attAlpha);
-        float ppd = 3.4f * k;
+        float ppd = 4.2f * k;
         float lim = ringSize * 0.34f;
         float hw = 150f * k, hh = hw * 0.25f;
         float hOff = Mth.clamp(pitch * ppd, -lim, lim);
         HudTex.draw(g, "flight_horizon_line", -hw / 2f, hOff - hh / 2f, hw, hh, 0xFFFFFF, 0.8f * attAlpha);
         float tw = 56f * k, th = tw * 48f / 256f * 2.2f;
         for (int d = -30; d <= 30; d += 10) {
-            if (d == 0) continue;
+            if (Math.abs(d) < 20) continue;
             float off = (pitch - d) * ppd;
             if (Math.abs(off) > lim) continue;
             float fade = 1f - Math.abs(off) / lim;
