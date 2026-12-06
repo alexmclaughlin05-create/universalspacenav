@@ -142,3 +142,6 @@
 
 ## 0.1.39
 - Marvel repulsor blasts get a visible glowing core and trail (the model is tiny and not drawn near you).
+
+## 0.1.40
+- Hides Marvel Legacy's power/key list while the Stark HUD is on.

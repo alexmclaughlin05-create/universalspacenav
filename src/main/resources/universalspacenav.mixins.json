@@ -24,6 +24,7 @@
     "client.MarvelBraceletCrashMixin",
     "client.EntityDataMismatchMixin",
     "client.RenderTypeDrawProbeMixin",
-    "client.MarvelHudHideMixin"
+    "client.MarvelHudHideMixin",
+    "client.MarvelLegacyPowerHudHideMixin"
   ]
 }
