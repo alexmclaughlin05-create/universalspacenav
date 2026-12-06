@@ -28,7 +28,10 @@ final class IronHudStyle {
         int glow = 0x5A000000 | (rgb & 0xFFFFFF);
         int none = rgb & 0xFFFFFF;
         g.fillGradient(0, 0, w, 44, glow, none);
-        g.fillGradient(0, h - 44, w, h, none, glow);
+        int hx0 = w / 2 - 98;
+        int hx1 = w / 2 + 98;
+        g.fillGradient(0, h - 44, hx0, h, none, glow);
+        g.fillGradient(hx1, h - 44, w, h, none, glow);
         for (int i = 0; i < 30; i++) {
             int al = (int) (60 * Math.pow(1.0 - i / 30.0, 2));
             int c = (al << 24) | (rgb & 0xFFFFFF);
@@ -42,7 +45,14 @@ final class IronHudStyle {
         float pulse = 0.85f + 0.15f * Mth.sin(now * 0.004f);
         RenderSystem.setShaderColor(Mth.lerp(0.35f, 1f, r) * pulse, Mth.lerp(0.35f, 1f, gg) * pulse,
                 Mth.lerp(0.35f, 1f, b) * pulse, 0.97f);
-        g.blit(VISOR, 0, 0, w, h, 0f, 0f, 1024, 576, 1024, 576);
+        // the vanilla hotbar, health, hunger and XP sit bottom-centre: leave that strip of the screen clear
+        int cut = h - 64;
+        float fx = 1024f / w;
+        float fy = 576f / h;
+        g.blit(VISOR, 0, 0, w, cut, 0f, 0f, 1024, (int) (cut * fy), 1024, 576);
+        g.blit(VISOR, 0, cut, hx0, h - cut, 0f, cut * fy, (int) (hx0 * fx), 576 - (int) (cut * fy), 1024, 576);
+        g.blit(VISOR, hx1, cut, w - hx1, h - cut, hx1 * fx, cut * fy, 1024 - (int) (hx1 * fx),
+                576 - (int) (cut * fy), 1024, 576);
         RenderSystem.setShaderColor(1f, 1f, 1f, 1f);
 
         int sl = 0x08000000;

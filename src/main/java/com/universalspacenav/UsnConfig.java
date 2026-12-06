@@ -161,6 +161,7 @@ public final class UsnConfig {
         public final ModConfigSpec.BooleanValue pastelLoginFix;
         public final ModConfigSpec.BooleanValue ironJetpacksTabFix;
         public final ModConfigSpec.BooleanValue marvelBraceletFix;
+        public final ModConfigSpec.BooleanValue hideMarvelHud;
         public final ModConfigSpec.BooleanValue entityDataMismatchFix;
         public final ModConfigSpec.BooleanValue leakWatch;
         public final ModConfigSpec.IntValue leakWatchDelay;
@@ -314,6 +315,8 @@ public final class UsnConfig {
                     .define("compat.pastelServerJoinFix", true);
             ironJetpacksTabFix = b.comment("Server fix. Iron Jetpacks' creative tab is filled from a list the server sends after you join; if it arrives after the tabs were built, the jetpacks are missing from the tab and JEI. Rebuilds the creative tabs once when the list arrives.")
                     .define("compat.ironJetpacksCreativeTabFix", true);
+            hideMarvelHud = b.comment("Hide the Marvel mod's own helmet HUD (compass, target panel) while the Stark visor HUD is showing.")
+                    .define("hideMarvelHud", true);
             marvelBraceletFix = b.comment("Crash fix. Marvel Legacy casts whatever is in your bracelet Curios slot to its own type when drawing your hand, so another mod's bracelet (Reliquified Artifacts' Onion Ring) crashes the game. Makes Marvel Legacy ignore bracelets that are not its own.")
                     .define("compat.marvelLegacyBraceletFix", true);
             entityDataMismatchFix = b.comment("Disconnect fix. When the server sends one hidden mob value of a different type than the slot the game has for it (error 'Invalid entity data item type for field N'), skip that one value instead of disconnecting you. Happens when several mods add hidden fields to every creature and the slot order differs between client and server.")

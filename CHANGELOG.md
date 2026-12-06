@@ -133,3 +133,9 @@
 - Everything is drawn per panel, scales with the window and GUI scale, keeps the middle of the view and the vanilla hotbar/health/hunger clear.
 - Config: per-panel x/y/scale/alpha, module toggles, helmet border on/off + colour, colours for combat, space and underwater.
 - Smooth bars, mode colour/label transitions, panels slide in during the helmet start-up, animated warnings.
+
+## 0.1.38
+- Hides the Marvel mod's own helmet HUD while the Stark visor HUD is on (config hideMarvelHud).
+- Visor border no longer draws over the hotbar, health, hunger and XP bar.
+- Flight lean now recognises Marvel's own flying flag so the tilt actually shows; softer lean.
+- 3D terrain scan no longer goes blank when flying high.

@@ -23,6 +23,7 @@
     "client.IronJetpacksLateSyncMixin",
     "client.MarvelBraceletCrashMixin",
     "client.EntityDataMismatchMixin",
-    "client.RenderTypeDrawProbeMixin"
+    "client.RenderTypeDrawProbeMixin",
+    "client.MarvelHudHideMixin"
   ]
 }

@@ -28,7 +28,27 @@ public final class IronFlight {
     }
 
     private static boolean flying(LocalPlayer p) {
-        return IronHud.wearingHelmet(p) && p.getAbilities().flying && !p.isPassenger() && !p.isSpectator();
+        if (!IronHud.wearingHelmet(p) || p.isPassenger() || p.isSpectator()) return false;
+        return p.getAbilities().flying || marvelFlying(p);
+    }
+
+    private static net.minecraft.core.component.DataComponentType<?> flyingType;
+    private static boolean flyingLooked;
+
+    /** Marvel's suits fly with a "flying" flag on the chest piece, not the normal creative-flight flag. */
+    private static boolean marvelFlying(LocalPlayer p) {
+        try {
+            if (!flyingLooked) {
+                flyingLooked = true;
+                flyingType = net.minecraft.core.registries.BuiltInRegistries.DATA_COMPONENT_TYPE
+                        .get(net.minecraft.resources.ResourceLocation.fromNamespaceAndPath("marvel", "flying"));
+            }
+            if (flyingType == null) return false;
+            Object v = p.getItemBySlot(net.minecraft.world.entity.EquipmentSlot.CHEST).get(flyingType);
+            return Boolean.TRUE.equals(v);
+        } catch (Throwable t) {
+            return false;
+        }
     }
 
     @SubscribeEvent
@@ -72,11 +92,11 @@ public final class IronFlight {
             double yaw = Math.toRadians(p.yBodyRot);
             double fwdDot = v.x * -Math.sin(yaw) + v.z * Math.cos(yaw);
             double dir = Mth.clamp(fwdDot / Math.max(0.05D, Math.hypot(v.x, v.z)), -1.0D, 1.0D);
-            float lf = (float) Mth.clamp(80.0D - pitchDeg * 0.9D, 10.0D, 125.0D);
+            float lf = (float) Mth.clamp(80.0D - pitchDeg * 0.9D, 15.0D, 110.0D);
             leanTarget = (float) (dir >= 0.0D ? frac * lf * Math.max(dir, 0.25D) : frac * -20.0D);
             if (Math.hypot(v.x, v.z) < 0.05D) leanTarget = (float) Mth.clamp(-pitchDeg * 0.3D + 20.0D, 0.0D, 30.0D) * frac;
         }
-        lean = Mth.lerp(0.18F, lean, leanTarget);
+        lean = Mth.lerp(0.25F, lean, leanTarget);
 
         if (cfg.ironFlightLean.get() && sp > 0.15D && p.level().isClientSide) {
             var r = p.getRandom();

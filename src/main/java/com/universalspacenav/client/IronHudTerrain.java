@@ -86,6 +86,17 @@ final class IronHudTerrain {
         return mix(col, 0xFFFFFF, (f - 0.5f) / 0.5f * 0.75f);
     }
 
+    private static double groundY(LocalPlayer p, ClientLevel level) {
+        int x = Mth.floor(p.getX());
+        int z = Mth.floor(p.getZ());
+        int y = Mth.floor(p.getY());
+        int min = level.getMinBuildHeight();
+        for (int yy = y; yy > Math.max(min, y - 160); yy--) {
+            if (!level.getBlockState(new net.minecraft.core.BlockPos(x, yy, z)).isAir()) return yy + 1;
+        }
+        return p.getY() - 40.0D;
+    }
+
     /** Draws the 3D scan into a PW x PH box at the current pose origin (the caller draws any frame). */
     static void render(Minecraft mc, GuiGraphics g, Font font, int col, LocalPlayer p, ClientLevel level, int PW, int PH) {
         refresh(p, level);
@@ -93,7 +104,10 @@ final class IronHudTerrain {
         long now = net.minecraft.Util.getMillis();
         g.fill(VX, VY, VX + VW, VY + VH, 0x90020509);
 
+        // when flying high the camera is lowered towards the ground so the terrain stays in view
         double camY = p.getY() + 6.5D;
+        double gy = groundY(p, level);
+        double vs = Mth.clamp(8.0D / Math.max(3.0D, p.getY() - gy), 0.12D, 1.0D);
         double yaw = Math.toRadians(p.getYRot());
         float fov = (float) Math.toRadians(100.0D);
         int cols = VW / 2;
@@ -125,7 +139,7 @@ final class IronHudTerrain {
                     int i = ix * N + iz;
                     double depth = Math.max(0.5D, d * cosOff);
                     float rel = (float) (H[i] - p.getY());
-                    int ys = hy + (int) Math.round((camY - H[i]) * k / depth);
+                    int ys = hy + (int) Math.round((camY - H[i]) * vs * k / depth);
                     if (ys < ytop) {
                         int y0 = Math.max(ys, VY);
                         float fog = (float) (d / R);
@@ -168,8 +182,8 @@ final class IronHudTerrain {
             if (Math.abs(off) > fov / 2) continue;
             double depth = Math.max(0.5D, b.b);
             int ex = VX + (int) Math.round((off / fov + 0.5D) * (cols - 1) * 2);
-            int ey = hy + (int) Math.round((camY - b.e.getY()) * k / depth);
-            int top = hy + (int) Math.round((camY - (b.e.getY() + b.e.getBbHeight())) * k / depth);
+            int ey = hy + (int) Math.round((camY - b.e.getY()) * vs * k / depth);
+            int top = hy + (int) Math.round((camY - (b.e.getY() + b.e.getBbHeight())) * vs * k / depth);
             top = Math.min(top, ey - 7);
             if (ey < VY + 3 || ey > bottom || top < VY) continue;
             int color = IronHud.kindColor(b.kind);
