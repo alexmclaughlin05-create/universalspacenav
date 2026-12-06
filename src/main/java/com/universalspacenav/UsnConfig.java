@@ -185,6 +185,7 @@ public final class UsnConfig {
         public final ModConfigSpec.BooleanValue modBrackets;
         public final ModConfigSpec.BooleanValue modHorizon;
         public final ModConfigSpec.BooleanValue collisionWarning;
+        public final ModConfigSpec.BooleanValue suitKeysToWheel;
         public final ModConfigSpec.BooleanValue modStatus;
         public final ModConfigSpec.BooleanValue modWaypoints;
         public final ModConfigSpec.BooleanValue modDamageDirection;
@@ -255,6 +256,8 @@ public final class UsnConfig {
             modCompass = b.comment("Compass strip and mode label (top centre).").define("compass", true);
             modWarnings = b.comment("Flashing warnings.").define("warnings", true);
             modBrackets = b.comment("Targeting brackets drawn over creatures in the world.").define("targetBrackets", true);
+            suitKeysToWheel = b.comment("While wearing an Iron Man helmet, switch off Marvel Legacy's per-ability keys (Repulsor R, Unibeam G, Afterburner H ...) and use the suit abilities wheel instead (hold Z).")
+                    .define("suitKeysToWheel", true);
             collisionWarning = b.comment("At high speed, outline the blocks you are about to hit (cyan, then amber, then red).")
                     .define("collisionWarning", true);
             modHorizon = b.comment("Artificial horizon in flight mode.").define("horizon", true);

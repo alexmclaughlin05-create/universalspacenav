@@ -159,3 +159,7 @@
 - HUD restyle: see-through holographic panels, lighter helmet border, suit energy + small arc reactor moved into diagnostics, slim telemetry strip, new pitch ladder + roll arc, rotating lock ring.
 - Collision warning: blocks you are about to hit are outlined (cyan, amber, red) with a COLLISION warning.
 - Flight: banking roll into turns, arms/legs/head streamlined while leaning.
+
+## 0.1.44
+- Flight: Marvel's own body tilt is cancelled while ours is active (fixes the body pointing down when climbing); jump/sneak climb and dive at full flight speed with smoother acceleration.
+- Suit abilities wheel (hold Z) replaces Marvel Legacy's per-ability keys while an Iron Man helmet is worn (config suitKeysToWheel).

@@ -59,5 +59,6 @@
   "universalspacenav.menu.ad_astra.desc": "Fly high and Ad Astra opens its planet menu, so you can pick a world to visit. Rockets work too, and so do jetpacks and elytra. Space suits and oxygen matter here.",
   "universalspacenav.menu.neural.desc": "Neural Exosuit's own space, flown with the WARP module and no loading screen. It will appear here once the mod's space is released.",
   "key.universalspacenav.iron_mode": "Scanner HUD mode (auto / combat / exploration)",
-  "key.universalspacenav.add_waypoint": "Add waypoint here"
+  "key.universalspacenav.add_waypoint": "Add waypoint here",
+  "key.universalspacenav.suit_wheel": "Suit abilities wheel (hold)"
 }

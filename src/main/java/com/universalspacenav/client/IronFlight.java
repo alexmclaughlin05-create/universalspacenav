@@ -35,7 +35,7 @@ public final class IronFlight {
     private static boolean flyingLooked;
 
     /** Marvel's suits fly with a "flying" flag on the chest piece, not the normal creative-flight flag. */
-    private static boolean marvelFlying(LocalPlayer p) {
+    public static boolean marvelFlying(net.minecraft.world.entity.player.Player p) {
         try {
             if (!flyingLooked) {
                 flyingLooked = true;
@@ -72,13 +72,12 @@ public final class IronFlight {
             right = right.lengthSqr() < 1.0E-6D ? Vec3.ZERO : right.normalize();
             float fwd = p.input.forwardImpulse;
             float side = p.input.leftImpulse;
-            Vec3 want = look.scale(fwd).add(right.scale(-side));
-            // vertical keys keep working through the normal flying controls (jump / sneak)
+            double vy = (p.input.jumping ? 1.0D : 0.0D) - (p.input.shiftKeyDown ? 1.0D : 0.0D);
+            // forward/back/strafe follow where you look; jump and sneak climb and dive at the same speed
+            Vec3 want = look.scale(fwd).add(right.scale(-side)).add(0.0D, vy, 0.0D);
             Vec3 target = want.lengthSqr() > 1.0E-4D ? want.normalize().scale(speed) : Vec3.ZERO;
             Vec3 cur = p.getDeltaMovement();
-            vel = new Vec3(cur.x, cur.y, cur.z).lerp(target, target == Vec3.ZERO ? 0.12D : 0.2D);
-            // keep vertical drift from jump / sneak when no flight keys are held
-            if (target == Vec3.ZERO) vel = new Vec3(vel.x, cur.y * 0.85D, vel.z);
+            vel = cur.lerp(target, target == Vec3.ZERO ? 0.14D : 0.22D);
             p.setDeltaMovement(vel);
             p.fallDistance = 0.0F;
         }
@@ -131,7 +130,6 @@ public final class IronFlight {
         Minecraft mc = Minecraft.getInstance();
         if (mc.player == null || pl != mc.player) return 0.0F;
         float l = Mth.lerp(partial, leanPrev, lean);
-        if (marvelFlying(mc.player)) l *= 0.6F; // Marvel adds some tilt of its own
         return Math.abs(l) > 0.5F ? l : 0.0F;
     }
 }
