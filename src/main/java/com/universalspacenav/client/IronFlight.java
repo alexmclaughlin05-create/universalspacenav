@@ -457,7 +457,8 @@ public final class IronFlight {
             float bankTarget = (float) Mth.clamp(yawRate * 3.0F * frac * cfg.ironFlightBank.get(), -45.0D, 45.0D);
             bank += (bankTarget - bank) * 0.25F;
 
-            if (sp > 0.15D && p.level().isClientSide) {
+            // no flame particles in first person: they sit at the feet and fill the view when looking down
+            if (sp > 0.15D && p.level().isClientSide && !Minecraft.getInstance().options.getCameraType().isFirstPerson()) {
                 var r = p.getRandom();
                 double x = p.getX();
                 double y = p.getY();

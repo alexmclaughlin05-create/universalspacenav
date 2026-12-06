@@ -59,6 +59,33 @@ final class HudTex {
         bb.addVertex(m, x, y, 0f).setUv(u, v).setColor(c);
     }
 
+    /** Batch: many quads of one texture in a single draw call (compass ticks, segments, blips). */
+    static void batch(GuiGraphics g, String name) {
+        begin(g, name);
+    }
+
+    static void put(float x, float y, float w, float h, int rgb, float alpha) {
+        if (bb == null || alpha <= 0.003f) return;
+        int c = col(rgb, alpha);
+        vtx(x, y + h, 0f, 1f, c);
+        vtx(x + w, y + h, 1f, 1f, c);
+        vtx(x + w, y, 1f, 0f, c);
+        vtx(x, y, 0f, 0f, c);
+    }
+
+    static void putUv(float x, float y, float w, float h, float u0, float u1, int rgb, float alpha) {
+        if (bb == null || alpha <= 0.003f) return;
+        int c = col(rgb, alpha);
+        vtx(x, y + h, u0, 1f, c);
+        vtx(x + w, y + h, u1, 1f, c);
+        vtx(x + w, y, u1, 0f, c);
+        vtx(x, y, u0, 0f, c);
+    }
+
+    static void endBatch() {
+        if (bb != null) end();
+    }
+
     /** Whole texture into the box (x, y, w, h). */
     static void draw(GuiGraphics g, String name, float x, float y, float w, float h, int rgb, float alpha) {
         drawUv(g, name, x, y, w, h, 0f, 1f, rgb, alpha);

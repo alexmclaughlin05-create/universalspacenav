@@ -186,3 +186,12 @@
 
 ## 0.1.51
 - HUD rebuilt on the Stark HUD texture pack: helmet corner frames, 9-slice panels, animated arc reactor, segmented energy bars, suit silhouette with per-part tint, radar base/sweep/blips, flight roll ring, horizon and pitch ticks, compass ticks and marker, lock-on ring, target brackets, waypoint markers, warning stripes and icons. Mode tints follow the pack manifest; textures are filtered linearly. All readings stay live text.
+
+## 0.1.52
+- Texture pack V6 replaces the previous art (same filenames and sizes, nothing duplicated).
+- Suit diagnostics: silhouette enlarged to 96x144 with five tinted regions; panel redesigned around it. Radar moved to the right column.
+- Every weapon/ability/suit power maps to its own icon (arc cannon, volley, plasma, shockwave, shield, overdrive, dash, hover, repulsor, unibeam, photon, free hand...).
+- Text: HUD fonts now fall back to the vanilla font for glyphs Rajdhani lacks (fixes empty squares).
+- Performance: compass ticks, energy segments and radar blips are drawn in one batch per texture instead of one draw call each; HUD text components are cached.
+- First-person thruster flame particles no longer spawn (they filled the view); still shown in third person.
+- Panels: thinner frame (12 unit corners), lighter backing and less glow.

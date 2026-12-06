@@ -15,8 +15,19 @@ final class HudFont {
     private HudFont() {
     }
 
+    private static final java.util.HashMap<String, Component> CM = new java.util.HashMap<>();
+    private static final java.util.HashMap<String, Component> CB = new java.util.HashMap<>();
+
+    /** Styled components are cached by text so the HUD does not build new ones every frame. */
     static Component c(String s, boolean bold) {
-        return Component.literal(s).withStyle(bold ? BOLD : MEDIUM);
+        var m = bold ? CB : CM;
+        Component c = m.get(s);
+        if (c == null) {
+            if (m.size() > 600) m.clear();
+            c = Component.literal(s).withStyle(bold ? BOLD : MEDIUM);
+            m.put(s, c);
+        }
+        return c;
     }
 
     static int w(Font f, String s) {

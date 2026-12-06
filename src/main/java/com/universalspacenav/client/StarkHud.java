@@ -105,9 +105,9 @@ final class StarkHud {
 
     /** Pack panel: dark backing, then the 9-slice frame tinted with the mode colour. */
     static void panel(GuiGraphics g, int x, int y, int w, int h, int col, int c) {
-        float inset = Math.min(16f, Math.min(w, h) / 3f);
-        g.fill(x + 3, y + 3, x + w - 3, y + h - 3, a(0x03101C, 120));
-        HudTex.nine(g, x, y, w, h, inset, col, 0.95f);
+        float inset = Math.min(12f, Math.min(w, h) / 3f);
+        g.fill(x + 3, y + 3, x + w - 3, y + h - 3, a(0x03101C, 85));
+        HudTex.nine(g, x, y, w, h, inset, col, 0.8f);
     }
 
     static String tex(String n) {
@@ -156,12 +156,15 @@ final class StarkHud {
     private static void seg(GuiGraphics g, int x, int y, int w, int h, int n, float frac, int col) {
         float sw = w / (float) n;
         float sh = Math.min(h, sw * 0.5f);
+        HudTex.batch(g, "energy_segment_empty");
+        for (int i = 0; i < n; i++) HudTex.put(x + i * sw, y, sw, sh, col, 0.5f);
+        HudTex.endBatch();
+        HudTex.batch(g, "energy_segment_filled");
         for (int i = 0; i < n; i++) {
             float local = Mth.clamp(frac * n - i, 0f, 1f);
-            float sx = x + i * sw;
-            HudTex.draw(g, "energy_segment_empty", sx, y, sw, sh, col, 0.55f);
-            if (local > 0.02f) HudTex.draw(g, "energy_segment_filled", sx, y, sw, sh, col, 0.35f + 0.65f * local);
+            if (local > 0.02f) HudTex.put(x + i * sw, y, sw, sh, col, 0.35f + 0.65f * local);
         }
+        HudTex.endBatch();
     }
 
     private static void disc(GuiGraphics g, int cx, int cy, int r, int color) {
@@ -290,11 +293,11 @@ final class StarkHud {
             safe(g, "info", () -> info(g, font, col, p, level));
             end(g);
         }
-        if (cfg.modDiagnostics.get() && begin(g, "diagnostics", idx++, -1, -1, 190, 164, 14, 108, el)) {
+        if (cfg.modDiagnostics.get() && begin(g, "diagnostics", idx++, -1, -1, 190, 214, 14, 108, el)) {
             safe(g, "diagnostics", () -> diagnostics(g, font, col, p, now));
             end(g);
         }
-        if (cfg.modRadar.get() && begin(g, "radar", idx++, -1, 1, 190, 104, 14, 162, el)) {
+        if (cfg.modRadar.get() && begin(g, "radar", idx++, 1, -1, 190, 104, 14, 320, el)) {
             safe(g, "radar", () -> radar(g, font, col, p, now));
             end(g);
         }
@@ -401,28 +404,34 @@ final class StarkHud {
         g.fill(0, 3, 14, 5, a(RED, 230));
         g.fill(316, 3, 330, 5, a(RED, 230));
         g.fill(30, top + 16, 300, top + 17, a(col, 100));
+        HudTex.batch(g, "compass_tick");
         for (int deg = 0; deg < 360; deg += 5) {
             float d = Mth.wrapDegrees(deg - bearing);
             if (Math.abs(d) > 62f) continue;
             int x = cx + Math.round(d * ppd);
             boolean major = deg % 15 == 0;
             boolean cardinal = deg % 45 == 0;
-            int al = (int) (255 * (1f - Math.abs(d) / 70f));
+            float al = 1f - Math.abs(d) / 70f;
             float th = cardinal ? 12f : major ? 9f : 6f;
-            HudTex.draw(g, "compass_tick", x - 2f, top + 18 - th, 4f, th, cardinal ? col : col, al / 255f);
-            if (cardinal) {
-                String lab = switch (deg) {
-                    case 0 -> "N";
-                    case 45 -> "NE";
-                    case 90 -> "E";
-                    case 135 -> "SE";
-                    case 180 -> "S";
-                    case 225 -> "SW";
-                    case 270 -> "W";
-                    default -> "NW";
-                };
-                txt(g, f, lab, x - HudFont.w(f, lab) / 2, top - 4, a(deg == 0 ? RED : WHITE, al));
-            }
+            HudTex.put(x - 2f, top + 18 - th, 4f, th, col, al);
+        }
+        HudTex.endBatch();
+        for (int deg = 0; deg < 360; deg += 45) {
+            float d = Mth.wrapDegrees(deg - bearing);
+            if (Math.abs(d) > 62f) continue;
+            int x = cx + Math.round(d * ppd);
+            int al = (int) (255 * (1f - Math.abs(d) / 70f));
+            String lab = switch (deg) {
+                case 0 -> "N";
+                case 45 -> "NE";
+                case 90 -> "E";
+                case 135 -> "SE";
+                case 180 -> "S";
+                case 225 -> "SW";
+                case 270 -> "W";
+                default -> "NW";
+            };
+            txt(g, f, lab, x - HudFont.w(f, lab) / 2, top - 4, a(deg == 0 ? RED : WHITE, al));
         }
         if (UsnConfig.CLIENT.modWaypoints.get()) IronHudWorld.compassMarkers(g, f, level, p, cx, top, bearing, ppd, col);
         HudTex.draw(g, "heading_marker", cx - 6f, top + 17f, 12f, 12f, 0xFFFFFF, 1f);
@@ -474,13 +483,13 @@ final class StarkHud {
     }
 
     private static void diagnostics(GuiGraphics g, Font f, int col, LocalPlayer p, long now) {
-        panel(g, 0, 0, 190, 164, col, 8);
+        panel(g, 0, 0, 190, 214, col, 8);
         header(g, f, "SUIT DIAGNOSTICS", 10, 6, col, 170);
-        energyBlock(g, f, col, now, 8, 118);
+        energyBlock(g, f, col, now, 8, 168);
         int[] pc = new int[4];
         for (int i = 0; i < 4; i++) pc[i] = IronHudExtras.integrity(p.getItemBySlot(SLOTS[i]));
         // silhouette from the pack: dim body, then each armour region tinted by that part's durability
-        float sx = 6f, sy = 20f, sw = 64f, sh = 96f;
+        float sx = 4f, sy = 20f, sw = 96f, sh = 144f;
         HudTex.draw(g, "suit_silhouette", sx, sy, sw, sh, col, 0.55f);
         String[] parts = {"suit_helmet", "suit_chest", "suit_arms", "suit_legs", "suit_boots"};
         int[] src = {0, 1, 1, 2, 3};
@@ -497,11 +506,11 @@ final class StarkHud {
         for (int i = 0; i < 4; i++) {
             float target = pc[i] < 0 ? 0f : pc[i] / 100f;
             armSm[i] = sm(armSm[i], target, 6f);
-            int ry = 24 + i * 24;
+            int ry = 30 + i * 34;
             int rc = partColor(pc[i], col);
-            txt(g, f, SLOT_NAMES[i], 78, ry, a(WHITE, 255));
+            txt(g, f, SLOT_NAMES[i], 106, ry, a(WHITE, 255));
             txtR(g, f, pc[i] < 0 ? "MISSING" : pc[i] + "%", 182, ry, a(rc, 255));
-            seg(g, 78, ry + 10, 104, 9, 6, armSm[i], rc);
+            seg(g, 106, ry + 11, 76, 9, 6, armSm[i], rc);
         }
     }
 
@@ -515,6 +524,7 @@ final class StarkHud {
         HudTex.draw(g, "radar_base", cx - 46f, cy - 46f, 92f, 92f, col, 0.95f);
         HudTex.drawRot(g, "radar_sweep", cx, cy, 92f, 92f, (now % 2600L) / 2600f * 360f, col, 0.85f);
         int[] counts = new int[5];
+        HudTex.batch(g, "radar_blip");
         for (int i = IronHud.BLIPS.size() - 1; i >= 0; i--) {
             IronHud.Blip b = IronHud.BLIPS.get(i);
             counts[b.kind]++;
@@ -525,11 +535,9 @@ final class StarkHud {
             int c = IronHud.kindColor(b.kind);
             boolean pulse = b.kind == IronHud.KIND_HOSTILE && (now / 300) % 2 == 0;
             float bs = pulse ? 9f : 7f;
-            HudTex.draw(g, "radar_blip", bx - bs / 2f, by - bs / 2f, bs, bs, c, 1f);
-            double dy = b.e.getY() - p.getY();
-            if (dy > 3) g.fill(bx, by - 6, bx + 1, by - 5, a(c, 200));
-            else if (dy < -3) g.fill(bx, by + 5, bx + 1, by + 6, a(c, 200));
+            HudTex.put(bx - bs / 2f, by - bs / 2f, bs, bs, c, 1f);
         }
+        HudTex.endBatch();
         // you
         HudTex.draw(g, "radar_player", cx - 6f, cy - 6f, 12f, 12f, 0xFFFFFF, 1f);
         // legend
@@ -746,16 +754,28 @@ final class StarkHud {
 
     static String weaponIcon(String n) {
         String l = n.toLowerCase(Locale.ROOT);
-        if (l.contains("missile") || l.contains("rocket")) return "missile";
-        if (l.contains("laser") || l.contains("beam") || l.contains("flame")) return "laser";
-        if (l.contains("photon")) return "photon";
-        if (l.contains("uni")) return "unibeam";
-        if (l.contains("repulsor") || l.contains("blast")) return "repulsor";
-        if (l.contains("shock") || l.contains("sonic") || l.contains("pulse")) return "shockwave";
+        if (l.contains("arc cannon") || l.contains("cannon")) return "laser";
+        if (l.contains("volley") || l.contains("missile") || l.contains("rocket")) return "missile";
+        if (l.contains("plasma")) return "radiation";
+        if (l.contains("shockwave") || l.contains("sonic")) return "shockwave";
         if (l.contains("shield")) return "shield";
+        if (l.contains("overdrive") || l.contains("overcharge")) return "overcharge";
         if (l.contains("dash")) return "dash";
-        if (l.contains("overdrive") || l.contains("boost") || l.contains("overcharge")) return "boost";
-        return "check";
+        if (l.contains("hover")) return "gravity";
+        if (l.contains("repulsor")) return "repulsor";
+        if (l.contains("unibeam")) return "unibeam";
+        if (l.contains("photon")) return "photon";
+        if (l.contains("free hand")) return "free_hand";
+        if (l.contains("flame")) return "temperature";
+        if (l.contains("stealth") || l.contains("cloak")) return "stealth";
+        if (l.contains("fly") || l.contains("flight") || l.contains("boost") || l.contains("thrust")) return "boost";
+        if (l.contains("speed")) return "speed";
+        if (l.contains("scan")) return "scanner";
+        if (l.contains("heal") || l.contains("repair")) return "repair";
+        if (l.contains("oxygen") || l.contains("breath")) return "oxygen";
+        if (l.contains("time") || l.contains("slow")) return "time";
+        if (l.contains("laser") || l.contains("beam")) return "laser";
+        return "jarvis";
     }
 
     private static int weaponRow(GuiGraphics g, Font f, int col, int y, String name, String state, boolean ready,
