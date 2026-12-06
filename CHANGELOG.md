@@ -103,3 +103,16 @@
 
 ## 0.1.32
 - Client fix: when the server sends one hidden mob value of the wrong type for its slot ("Invalid entity data item type for field 15"), skip that value and log it instead of disconnecting. Config: compat.entityDataMismatchFix. Client only.
+
+## 0.1.33
+- New space menu (key J, rebindable): a starfield screen with three destination cards. Click one to travel there; the cards slide left and that destination's details appear on the right (entry altitude, your altitude, flight method, protection, oxygen and suit energy).
+- Neural Exosuit card shown as "coming soon" until its space is supported.
+- The on-screen readout is now one short line (destination and altitude), plus the oxygen reserve while it is being used. Full details are in the menu.
+- The old quick-cycle key is gone. Everyone's J key now opens the menu.
+- The server checks and rate-limits menu choices, and always sends the real mode back, so the screen cannot show a destination the server did not accept.
+
+## 0.1.34
+- New Iron Man scanner HUD, shown only while wearing a Marvel Iron Man, Iron Patriot or War Machine helmet: a tilted radar disc with sweep and height stalks (red = hostile, green = other life, gold = players), a threat list with names, distance and health, a 3D terrain scan that turns with you and marks nearby creatures, a compass strip, and altitude / speed / integrity readouts. Client only; reads nothing from the Marvel mod.
+- The scanner HUD also shows suit energy % (Marvel suits), altitude, speed, integrity, XYZ coordinates and dimension. It switches by itself between COMBAT mode (red: threat list plus a Target Lock panel with the nearest enemy's health, armor, damage, distance, height and threat level) and EXPLORATION mode (cyan: biome, time, weather and nearby life). Combat starts when a hostile is within 24 blocks or you are hurt, and ends 6 seconds later. Optional key "Scanner HUD mode" (unbound by default) cycles auto / combat / exploration.
+- Scanner HUD, more systems: eight modes that switch by themselves (Exploration cyan, Combat red-orange, Flight blue, Space purple, Mining amber, Stealth green, Emergency flashing red, Underwater teal; the optional key cycles auto and each mode). Per-piece armor integrity bars and the suit name (MARK XLII etc.), missing-armor warning, flashing warnings (incoming projectile with time to impact, lava/fire nearby, terrain ahead, ground impact, critical damage, low power, low oxygen), flight instruments (artificial horizon, vertical speed, Mach, heading, distance to ground, time to impact), space readout (oxygen reserve, protection, nav choice), underwater depth and air, mining ore count, last death location, friend/neutral/foe colours, boss priority for Target Lock, a helmet start-up sequence and an on-screen assistant that announces events (name and form of address configurable). If the HUD ever throws an error it switches itself off for the session instead of crashing the game.
+- Config (client): ironhud.enabled, range, terrain, scale, color, assistantMessages, assistantName, assistantCallsYou.

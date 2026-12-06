@@ -1,6 +1,7 @@
 package com.universalspacenav;
 
 import com.universalspacenav.net.CycleModePayload;
+import com.universalspacenav.net.SetModePayload;
 import com.universalspacenav.net.SyncModePayload;
 import com.universalspacenav.net.SyncProtectionPayload;
 import net.minecraft.core.registries.BuiltInRegistries;
@@ -73,6 +74,10 @@ public final class ServerLogic {
             r.playToServer(CycleModePayload.TYPE, CycleModePayload.CODEC, (payload, ctx) ->
                     ctx.enqueueWork(() -> {
                         if (ctx.player() instanceof ServerPlayer sp) cycle(sp);
+                    }));
+            r.playToServer(SetModePayload.TYPE, SetModePayload.CODEC, (payload, ctx) ->
+                    ctx.enqueueWork(() -> {
+                        if (ctx.player() instanceof ServerPlayer sp) setMode(sp, payload.mode());
                     }));
         }
     }
@@ -153,11 +158,28 @@ public final class ServerLogic {
     }
 
     static void cycle(ServerPlayer p) {
+        apply(p, getMode(p).next());
+    }
+
+    /** Menu choice from a client. Anything outside the known modes is ignored. */
+    static void setMode(ServerPlayer p, int ordinal) {
+        NavMode[] all = NavMode.values();
+        if (ordinal < 0 || ordinal >= all.length) return;
+        apply(p, all[ordinal]);
+    }
+
+    private static void apply(ServerPlayer p, NavMode next) {
         long now = p.serverLevel().getGameTime();
         Long last = LAST_SWITCH.get(p.getUUID());
-        if (last != null && now - last < UsnConfig.COMMON.cooldownTicks.get()) return;
+        if (last != null && now - last < UsnConfig.COMMON.cooldownTicks.get()) {
+            sync(p);
+            return;
+        }
+        if (next == getMode(p)) {
+            sync(p);
+            return;
+        }
         LAST_SWITCH.put(p.getUUID(), now);
-        NavMode next = getMode(p).next();
         p.setData(UsnAttachments.MODE, next);
         MENU_SHOWN.remove(p.getUUID());
         if (next == NavMode.AD_ASTRA) releaseLanterns(p);

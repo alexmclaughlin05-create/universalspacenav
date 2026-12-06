@@ -160,8 +160,31 @@ public final class UsnConfig {
         public final ModConfigSpec.BooleanValue entityDataMismatchFix;
         public final ModConfigSpec.BooleanValue leakWatch;
         public final ModConfigSpec.IntValue leakWatchDelay;
+        public final ModConfigSpec.BooleanValue ironHud;
+        public final ModConfigSpec.IntValue ironHudRange;
+        public final ModConfigSpec.BooleanValue ironHudTerrain;
+        public final ModConfigSpec.DoubleValue ironHudScale;
+        public final ModConfigSpec.IntValue ironHudColor;
+        public final ModConfigSpec.BooleanValue ironHudJarvis;
+        public final ModConfigSpec.ConfigValue<String> ironHudAssistant;
+        public final ModConfigSpec.ConfigValue<String> ironHudCall;
 
         Client(ModConfigSpec.Builder b) {
+            b.push("ironhud");
+            ironHud = b.comment("Scanner HUD (radar, threat list, 3D terrain scan, compass) shown only while wearing a Marvel Iron Man, Iron Patriot or War Machine helmet.")
+                    .define("enabled", true);
+            ironHudRange = b.comment("Scan range in blocks for the radar and threat list.")
+                    .defineInRange("range", 48, 16, 128);
+            ironHudTerrain = b.comment("Show the 3D terrain scan panel.").define("terrain", true);
+            ironHudScale = b.comment("Size of the HUD panels.").defineInRange("scale", 1.0D, 0.6D, 2.0D);
+            ironHudColor = b.comment("Main HUD colour as a 24-bit number (default 0x35E6FF cyan = 3532543; gold = 16766720).")
+                    .defineInRange("color", 0x35E6FF, 0, 0xFFFFFF);
+            ironHudJarvis = b.comment("Onboard assistant messages on screen (hostiles, low power, critical damage, space, incoming fire, terrain).")
+                    .define("assistantMessages", true);
+            ironHudAssistant = b.comment("Name of the onboard assistant, for example J.A.R.V.I.S. or F.R.I.D.A.Y.")
+                    .define("assistantName", "J.A.R.V.I.S.");
+            ironHudCall = b.comment("What the assistant calls you.").define("assistantCallsYou", "sir");
+            b.pop();
             b.push("hud");
             hudEnabled = b.comment("Show the navigation HUD.").define("enabled", true);
             hudAlwaysVisible = b

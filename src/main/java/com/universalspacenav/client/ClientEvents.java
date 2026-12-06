@@ -2,7 +2,6 @@ package com.universalspacenav.client;
 
 import com.mojang.blaze3d.platform.InputConstants;
 import com.universalspacenav.*;
-import com.universalspacenav.net.CycleModePayload;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
@@ -20,9 +19,12 @@ import org.lwjgl.glfw.GLFW;
 
 public final class ClientEvents {
     static final String CATEGORY = "key.categories.universalspacenav";
-    public static final KeyMapping CYCLE = new KeyMapping("key.universalspacenav.cycle",
+    public static final KeyMapping MENU = new KeyMapping("key.universalspacenav.menu",
             InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_J, CATEGORY);
     public static final KeyMapping TOGGLE_HUD = new KeyMapping("key.universalspacenav.toggle_hud",
+            InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_UNKNOWN, CATEGORY);
+
+    public static final KeyMapping IRON_MODE = new KeyMapping("key.universalspacenav.iron_mode",
             InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_UNKNOWN, CATEGORY);
 
     private ClientEvents() {
@@ -32,8 +34,9 @@ public final class ClientEvents {
     public static final class ModBus {
         @SubscribeEvent
         public static void keys(RegisterKeyMappingsEvent e) {
-            e.register(CYCLE);
+            e.register(MENU);
             e.register(TOGGLE_HUD);
+            e.register(IRON_MODE);
         }
 
         @SubscribeEvent
@@ -49,8 +52,11 @@ public final class ClientEvents {
         public static void tick(ClientTickEvent.Post e) {
             Minecraft mc = Minecraft.getInstance();
             if (mc.player == null) return;
-            while (CYCLE.consumeClick()) {
-                PacketDistributor.sendToServer(new CycleModePayload());
+            while (MENU.consumeClick()) {
+                if (mc.screen == null) mc.setScreen(new SpaceScreen());
+            }
+            while (IRON_MODE.consumeClick()) {
+                mc.player.displayClientMessage(Component.literal("Scanner HUD mode: " + IronHud.cycleMode()), true);
             }
             while (TOGGLE_HUD.consumeClick()) {
                 UsnConfig.CLIENT.hudEnabled.set(!UsnConfig.CLIENT.hudEnabled.get());
@@ -58,7 +64,7 @@ public final class ClientEvents {
         }
     }
 
-    private static String method(LocalPlayer p) {
+    static String method(LocalPlayer p) {
         if (ServerLogic.inAdAstraRocket(p)) return "universalspacenav.method.rocket";
         if (p.isFallFlying()) return "universalspacenav.method.elytra";
         var chest = net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(p.getItemBySlot(net.minecraft.world.entity.EquipmentSlot.CHEST).getItem());
@@ -72,7 +78,7 @@ public final class ClientEvents {
     }
 
     /** Everything currently protecting the player, in plain words. */
-    private static Component sources() {
+    static Component sources() {
         java.util.List<Component> parts = new java.util.ArrayList<>();
         int code = ClientState.protection, bits = ClientState.bits;
         if (code == ProtectionStatus.RING || code == ProtectionStatus.ADDON || code == ProtectionStatus.SUIT_OK
@@ -110,7 +116,7 @@ public final class ClientEvents {
         Minecraft mc = Minecraft.getInstance();
         LocalPlayer p = mc.player;
         if (p == null || mc.options.hideGui || mc.getDebugOverlay().showDebugScreen()) return;
-        if (!UsnConfig.CLIENT.hudEnabled.get()) return;
+        if (!UsnConfig.CLIENT.hudEnabled.get() || IronHud.active()) return;
         boolean high = p.getY() > 300;
         if (!UsnConfig.CLIENT.hudAlwaysVisible.get() && !high && !p.getAbilities().flying && !p.isFallFlying()) return;
 
@@ -124,25 +130,14 @@ public final class ClientEvents {
         g.pose().pushPose();
         g.pose().scale(s, s, 1f);
         int px = Math.round(x / s), py = Math.round(y / s);
-        Component[] lines = {
-                Component.translatable("universalspacenav.hud.title"),
-                Component.translatable("universalspacenav.hud.destination", Component.translatable(mode.translationKey())),
-                Component.translatable("universalspacenav.hud.method", Component.translatable(method(p))),
-                Component.translatable("universalspacenav.hud.entry", entry),
-                Component.translatable("universalspacenav.hud.altitude", (int) p.getY()),
-                Component.translatable("universalspacenav.hud.protection", sources()),
-        };
-        java.util.List<Component> all = new java.util.ArrayList<>(java.util.Arrays.asList(lines));
-        if (ClientState.reserve >= 0) {
+        // One quiet line while flying. Everything else lives in the menu.
+        java.util.List<Component> all = new java.util.ArrayList<>();
+        all.add(Component.translatable("universalspacenav.hud.line",
+                Component.translatable(mode.translationKey()), (int) p.getY(), entry));
+        if (ClientState.reserve >= 0 && ClientState.reserve < ClientState.reserveMax) {
             int sec = ClientState.reserve / 20, max = ClientState.reserveMax / 20;
             all.add(Component.translatable("universalspacenav.hud.oxygen",
                     String.format("%d:%02d", sec / 60, sec % 60), String.format("%d:%02d", max / 60, max % 60)));
-        }
-        if (ClientState.suitEnergy >= 0) {
-            all.add(Component.translatable("universalspacenav.hud.energy", ClientState.suitEnergy));
-        }
-        if (ClientState.exoStored >= 0) {
-            all.add(Component.translatable("universalspacenav.hud.exo_energy", ClientState.exoStored, ClientState.exoCap));
         }
         for (int i = 0; i < all.size(); i++) {
             g.drawString(font, all.get(i), px, py + i * 10, i == 0 ? 0xFFFFD27F : 0xFFFFFFFF, true);
