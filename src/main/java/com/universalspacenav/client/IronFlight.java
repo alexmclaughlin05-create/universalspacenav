@@ -370,6 +370,8 @@ public final class IronFlight {
         bankPrev = bank;
         if (p == null || mc.isPaused()) return;
         boolean on = active(p);
+        // fast flight outruns the per-tick bounding box the renderer culls with, which can hide the body
+        p.noCulling = on;
         if (on != wasActive) {
             wasActive = on;
             gear = 0;
