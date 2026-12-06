@@ -199,3 +199,6 @@
 ## 0.1.53
 - First person: Marvel's blocky orange suit flame particles within 6 blocks are dropped (that was the flame in front of the view).
 - Flight gauges: pitch ticks only at +/-20 and +/-30, reticle fainter, so the middle stays clear.
+
+## 0.1.54
+- Flight body lean now measures velocity against the way the body faces, so moving backwards or sideways-back leans head-first the way you travel instead of lying face-down facing the wrong way.

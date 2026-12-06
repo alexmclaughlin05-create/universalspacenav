@@ -440,8 +440,13 @@ public final class IronFlight {
         float k = cfg.ironFlightLeanSmoothing.get().floatValue();
 
         if (cfg.ironFlightLean.get()) {
-            float pitchTarget = sp > 0.3D ? (float) Math.toDegrees(Mth.clamp(Math.atan2(v.y, vh), -1.4D, 1.4D)) : 0.0F;
-            pitchSmooth += (pitchTarget - pitchSmooth) * k;
+            // pitch of the velocity measured against the way the body faces: moving backwards gives +-180, so the
+            // body leans head-first the way it is actually travelling instead of lying face-down while drifting back
+            double yawF = Math.toRadians(p.getYRot());
+            double alongF = v.x * -Math.sin(yawF) + v.z * Math.cos(yawF);
+            float pitchTarget = sp > 0.3D ? (float) Math.toDegrees(Math.atan2(v.y, alongF)) : 0.0F;
+            pitchSmooth += Mth.wrapDegrees(pitchTarget - pitchSmooth) * k;
+            pitchSmooth = Mth.wrapDegrees(pitchSmooth);
             float soarTarget = (float) smooth((sp - 0.85D) / (1.6D - 0.85D));
             soar += (soarTarget - soar) * 0.2F;
             // slow flight: a little lean into the way you are drifting, upright when hovering
@@ -449,7 +454,7 @@ public final class IronFlight {
             double along = v.x * -Math.sin(yaw) + v.z * Math.cos(yaw);
             float slow = (float) Mth.clamp(along * 40.0D, -15.0D, 28.0D);
             // fast flight: body axis lined up with the velocity, so climbing means head up and diving means head down
-            float fast = Mth.clamp(90.0F - pitchSmooth, -20.0F, 170.0F);
+            float fast = Mth.clamp(90.0F - pitchSmooth, -100.0F, 170.0F);
             float target = Mth.lerp(soar, slow, fast);
             lean += (target - lean) * k;
             double frac = Mth.clamp(sp / CRUISE, 0.0D, 1.0D);
