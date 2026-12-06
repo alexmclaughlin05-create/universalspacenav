@@ -1,6 +1,5 @@
 package com.universalspacenav.client;
 
-import com.mojang.math.Axis;
 import com.universalspacenav.UniversalSpaceNavigation;
 import com.universalspacenav.UsnConfig;
 import net.minecraft.client.Minecraft;
@@ -12,7 +11,6 @@ import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.client.event.ClientTickEvent;
-import net.neoforged.neoforge.client.event.RenderPlayerEvent;
 
 /**
  * Free 360 degree flight for the Marvel Iron Man suits (client side, you must be flying already).
@@ -113,31 +111,12 @@ public final class IronFlight {
         }
     }
 
-    private static boolean applies(RenderPlayerEvent e) {
+    /** Body lean in degrees for the local player (0 for anyone else), used by the player-renderer mixin. */
+    public static float leanFor(net.minecraft.world.entity.player.Player pl, float partial) {
         Minecraft mc = Minecraft.getInstance();
-        return mc.player != null && e.getEntity() == mc.player && Math.abs(Mth.lerp(e.getPartialTick(), leanPrev, lean)) > 0.5F;
-    }
-
-    @SubscribeEvent
-    public static void renderPre(RenderPlayerEvent.Pre e) {
-        if (!applies(e)) return;
-        var p = e.getEntity();
-        float l = Mth.lerp(e.getPartialTick(), leanPrev, lean);
-        float yb = Mth.rotLerp(e.getPartialTick(), p.yBodyRotO, p.yBodyRot);
-        float theta = 180.0F - yb;
-        var ps = e.getPoseStack();
-        ps.pushPose();
-        // lean about the hips, in the frame of the player's own facing
-        ps.mulPose(Axis.YP.rotationDegrees(theta));
-        ps.translate(0.0D, 0.9D, 0.0D);
-        ps.mulPose(Axis.XP.rotationDegrees(-l));
-        ps.translate(0.0D, -0.9D, 0.0D);
-        ps.mulPose(Axis.YP.rotationDegrees(-theta));
-    }
-
-    @SubscribeEvent
-    public static void renderPost(RenderPlayerEvent.Post e) {
-        if (!applies(e)) return;
-        e.getPoseStack().popPose();
+        if (mc.player == null || pl != mc.player) return 0.0F;
+        float l = Mth.lerp(partial, leanPrev, lean);
+        if (marvelFlying(mc.player)) l *= 0.6F; // Marvel adds some tilt of its own
+        return Math.abs(l) > 0.5F ? l : 0.0F;
     }
 }

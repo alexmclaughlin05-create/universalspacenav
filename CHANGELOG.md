@@ -145,3 +145,7 @@
 
 ## 0.1.40
 - Hides Marvel Legacy's power/key list while the Stark HUD is on.
+
+## 0.1.41
+- Flight lean now hooks the player renderer's body rotation (like Create Lanterns) instead of a render event.
+- HUD errors are shown on screen and the HUD keeps trying, instead of switching itself off silently.

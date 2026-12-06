@@ -132,12 +132,28 @@ public final class IronHud {
         }
         try {
             draw(g, mc, p, level, dt.getGameTimeDeltaPartialTick(false));
+            lastError = null;
         } catch (Throwable t) {
-            // never let a HUD bug crash the game: switch the HUD off for this session
-            failed = true;
-            UniversalSpaceNavigation.LOGGER.error("Iron Man scanner HUD switched off after an error", t);
+            // never crash the game; show the error on screen so it can be reported, and keep trying
+            var ps = g.pose();
+            int guard = 0;
+            while (!ps.clear() && guard++ < 64) ps.popPose();
+            setOpacity(1.0F);
+            com.mojang.blaze3d.systems.RenderSystem.setShaderColor(1f, 1f, 1f, 1f);
+            String msg = t.getClass().getSimpleName() + ": " + t.getMessage();
+            StackTraceElement[] st = t.getStackTrace();
+            String at = st.length > 0 ? st[0].getClassName().replaceAll(".*\\.", "") + "." + st[0].getMethodName()
+                    + ":" + st[0].getLineNumber() : "";
+            if (!msg.equals(lastError)) {
+                lastError = msg;
+                UniversalSpaceNavigation.LOGGER.error("Iron Man scanner HUD error", t);
+            }
+            g.drawString(mc.font, "Stark HUD error: " + msg, 6, 6, 0xFF5555, true);
+            g.drawString(mc.font, "at " + at, 6, 18, 0xFF5555, true);
         }
     }
+
+    private static String lastError;
 
     private static void draw(GuiGraphics g, Minecraft mc, LocalPlayer p, ClientLevel level, float pt) {
         var cfg = UsnConfig.CLIENT;

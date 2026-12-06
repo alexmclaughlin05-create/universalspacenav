@@ -25,6 +25,7 @@
     "client.EntityDataMismatchMixin",
     "client.RenderTypeDrawProbeMixin",
     "client.MarvelHudHideMixin",
+    "client.FlightLeanMixin",
     "client.MarvelLegacyPowerHudHideMixin"
   ]
 }
