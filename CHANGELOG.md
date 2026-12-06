@@ -139,3 +139,6 @@
 - Visor border no longer draws over the hotbar, health, hunger and XP bar.
 - Flight lean now recognises Marvel's own flying flag so the tilt actually shows; softer lean.
 - 3D terrain scan no longer goes blank when flying high.
+
+## 0.1.39
+- Marvel repulsor blasts get a visible glowing core and trail (the model is tiny and not drawn near you).
