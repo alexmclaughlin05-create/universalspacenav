@@ -204,9 +204,6 @@ public final class IronHud {
         // the visor layout (helmet border, panels, reactor, reticle)
         StarkHud.render(g, mc, p, level, pt, now, mode, col, energy, target, override);
 
-        if (mode == IronHudExtras.Mode.FLIGHT && cfg.modHorizon.get()) {
-            IronHudExtras.renderHorizon(g, font, col, w, h, p);
-        }
         IronHudExtras.renderBoot(g, font, w, h, col, now);
     }
 

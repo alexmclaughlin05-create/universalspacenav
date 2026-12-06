@@ -154,3 +154,8 @@
 - FIXED: the Stark HUD crashed every frame (typing-effect text index went negative), so it never showed. Clamped.
 - Each HUD panel is now isolated: one failing panel no longer removes the rest, and the error is shown in red.
 - Fixed a crash in the HUD's error cleanup.
+
+## 0.1.43
+- HUD restyle: see-through holographic panels, lighter helmet border, suit energy + small arc reactor moved into diagnostics, slim telemetry strip, new pitch ladder + roll arc, rotating lock ring.
+- Collision warning: blocks you are about to hit are outlined (cyan, amber, red) with a COLLISION warning.
+- Flight: banking roll into turns, arms/legs/head streamlined while leaning.

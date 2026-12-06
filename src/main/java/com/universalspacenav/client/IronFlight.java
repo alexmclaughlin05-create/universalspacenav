@@ -20,6 +20,7 @@ import net.neoforged.neoforge.client.event.ClientTickEvent;
 @EventBusSubscriber(modid = UniversalSpaceNavigation.MODID, value = Dist.CLIENT)
 public final class IronFlight {
     private static float lean, leanPrev;
+    private static float bank, bankPrev;
     private static Vec3 vel = Vec3.ZERO;
 
     private IronFlight() {
@@ -54,8 +55,10 @@ public final class IronFlight {
         Minecraft mc = Minecraft.getInstance();
         LocalPlayer p = mc.player;
         leanPrev = lean;
+        bankPrev = bank;
         if (p == null || mc.isPaused() || !flying(p)) {
             lean *= 0.7F;
+            bank *= 0.7F;
             vel = Vec3.ZERO;
             return;
         }
@@ -95,6 +98,10 @@ public final class IronFlight {
             if (Math.hypot(v.x, v.z) < 0.05D) leanTarget = (float) Mth.clamp(-pitchDeg * 0.3D + 20.0D, 0.0D, 30.0D) * frac;
         }
         lean = Mth.lerp(0.25F, lean, leanTarget);
+        // bank into turns, like an aircraft: roll follows how fast you are turning
+        float yawRate = Mth.wrapDegrees(p.getYRot() - p.yRotO);
+        float bankTarget = cfg.ironFlightLean.get() && sp > 0.15D ? Mth.clamp(yawRate * 2.2F * frac, -50.0F, 50.0F) : 0.0F;
+        bank = Mth.lerp(0.18F, bank, bankTarget);
 
         if (cfg.ironFlightLean.get() && sp > 0.15D && p.level().isClientSide) {
             var r = p.getRandom();
@@ -109,6 +116,14 @@ public final class IronFlight {
                 p.level().addParticle(ParticleTypes.END_ROD, x, y + 0.2D, z, -v.x * 0.1D, -0.05D, -v.z * 0.1D);
             }
         }
+    }
+
+    /** Bank (roll) in degrees for the local player: positive leans into a right turn. */
+    public static float bankFor(net.minecraft.world.entity.player.Player pl, float partial) {
+        Minecraft mc = Minecraft.getInstance();
+        if (mc.player == null || pl != mc.player) return 0.0F;
+        float b = Mth.lerp(partial, bankPrev, bank);
+        return Math.abs(b) > 0.5F ? b : 0.0F;
     }
 
     /** Body lean in degrees for the local player (0 for anyone else), used by the player-renderer mixin. */

@@ -550,6 +550,8 @@ final class IronHudExtras {
         if (projEta >= 0.0F) {
             list.add(String.format(Locale.ROOT, "INCOMING %s  %.1fs", projName, projEta));
         }
+        float ct = IronCollision.tti();
+        if (ct >= 0.0F && ct < 2.0F) list.add(String.format(Locale.ROOT, "COLLISION  %.1fS  %dM", ct, Math.round(IronCollision.distance())));
         if (lava) list.add("HAZARD: LAVA NEARBY");
         if (fire || p.isOnFire()) list.add("HAZARD: FIRE");
         if (terrainAhead >= 0) list.add("TERRAIN AHEAD  " + terrainAhead + "M");

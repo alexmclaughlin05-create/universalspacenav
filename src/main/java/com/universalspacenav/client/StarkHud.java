@@ -103,29 +103,26 @@ final class StarkHud {
         g.fill(x1, y1, x2, y2 + 1, a(col, alpha));
     }
 
-    /** Angular holographic panel: cut corners top-left and bottom-right, glowing rim, bright corner ticks. */
+    /** Projected holographic panel: see-through body, edges that fade out, bright corner brackets. */
     static void panel(GuiGraphics g, int x, int y, int w, int h, int col, int c) {
-        int fill = a(0x03101C, 150);
-        g.fill(x, y + c, x + w, y + h - c, fill);
-        for (int i = 0; i < c; i++) {
-            g.fill(x + c - i, y + i, x + w, y + i + 1, fill);
-            g.fill(x, y + h - c + i, x + w - i - 1, y + h - c + i + 1, fill);
+        g.fillGradient(x, y, x + w, y + h, a(0x03121E, 84), a(0x03121E, 22));
+        // top rule fades to the right, bottom rule fades to the left
+        for (int i = 0; i < w; i += 2) {
+            int al = (int) (210 * (1.0 - (double) i / w));
+            g.fill(x + i, y, x + i + 2, y + 1, a(col, al));
+            g.fill(x + w - i - 2, y + h - 1, x + w - i, y + h, a(col, (int) (al * 0.8)));
         }
-        g.fillGradient(x + c, y + 1, x + w - 1, y + Math.min(h / 2, 40), a(col, 34), a(col, 0));
-        // glow + rim
-        rectGlow(g, x + c, y, x + w, y, col, 190);
-        rectGlow(g, x, y + h - 1, x + w - c, y + h - 1, col, 190);
-        g.fill(x - 1, y + c, x + 2, y + h, a(col, 40));
-        g.fill(x, y + c, x + 1, y + h, a(col, 190));
-        g.fill(x + w - 2, y, x + w + 1, y + h - c, a(col, 40));
-        g.fill(x + w - 1, y, x + w, y + h - c, a(col, 190));
-        IronHud.line(g, x, y + c, x + c, y, a(col, 220));
-        IronHud.line(g, x + w - 1, y + h - c, x + w - c - 1, y + h - 1, a(col, 220));
-        // bright corner ticks
-        g.fill(x + w - 22, y, x + w, y + 2, a(col, 255));
-        g.fill(x + w - 2, y, x + w, y + 12, a(col, 255));
-        g.fill(x, y + h - 2, x + 22, y + h, a(col, 255));
-        g.fill(x, y + h - 12, x + 2, y + h, a(col, 255));
+        g.fillGradient(x, y, x + 1, y + h, a(col, 170), a(col, 0));
+        g.fillGradient(x + w - 1, y, x + w, y + h, a(col, 0), a(col, 150));
+        // cut corner, top right, with a faint glow line
+        IronHud.line(g, x + w - c, y, x + w, y + c, a(col, 200));
+        // bright corner brackets
+        g.fill(x, y, x + 16, y + 2, a(col, 255));
+        g.fill(x, y, x + 2, y + 10, a(col, 255));
+        g.fill(x + w - 16, y + h - 2, x + w, y + h, a(col, 255));
+        g.fill(x + w - 2, y + h - 10, x + w, y + h, a(col, 255));
+        // small data ticks along the left edge
+        for (int i = 14; i < h - 8; i += 12) g.fill(x + 3, y + i, x + 5, y + i + 1, a(col, 70));
     }
 
     private static void header(GuiGraphics g, Font f, String s, int x, int y, int col, int width) {
@@ -248,8 +245,15 @@ final class StarkHud {
 
         if (cfg.helmetBorder.get()) IronHudStyle.visor(g, W, H, cfg.borderColor.get(), now);
 
+        float ct = IronCollision.tti();
+        if (ct >= 0f && ct < 1.2f) {
+            int ra = (int) (70 * (1f - ct / 1.2f) * (0.6f + 0.4f * Mth.sin(now * 0.02f)));
+            g.fillGradient(0, 0, W, 60, a(RED, ra), a(RED, 0));
+            g.fillGradient(0, H - 60, W, H, a(RED, 0), a(RED, ra));
+        }
         if (cfg.modReticle.get()) safe(g, "reticle", () -> reticle(g, col, now));
 
+        if (cfg.modHorizon.get()) safe(g, "attitude", () -> attitude(g, font, col, p, mode, now));
         int idx = 0;
         if (cfg.modJarvis.get() && begin(g, "jarvis", idx++, -1, -1, 200, 92, 8, 8, el)) {
             safe(g, "jarvis", () -> jarvis(g, font, col, p, now, energy, mode));
@@ -263,16 +267,16 @@ final class StarkHud {
             safe(g, "info", () -> info(g, font, col, p, level));
             end(g);
         }
-        if (cfg.modDiagnostics.get() && begin(g, "diagnostics", idx++, -1, -1, 190, 132, 8, 106, el)) {
+        if (cfg.modDiagnostics.get() && begin(g, "diagnostics", idx++, -1, -1, 190, 164, 8, 106, el)) {
             safe(g, "diagnostics", () -> diagnostics(g, font, col, p, now));
             end(g);
         }
-        if (cfg.modRadar.get() && begin(g, "radar", idx++, -1, 1, 190, 104, 8, 134, el)) {
+        if (cfg.modRadar.get() && begin(g, "radar", idx++, -1, 1, 190, 104, 8, 142, el)) {
             safe(g, "radar", () -> radar(g, font, col, p, now));
             end(g);
         }
         if (cfg.ironHudTerrain.get() && mode != IronHudExtras.Mode.STEALTH
-                && begin(g, "terrain", idx++, -1, 1, 190, 56, 8, 74, el)) {
+                && begin(g, "terrain", idx++, -1, 1, 190, 56, 8, 80, el)) {
             safe(g, "terrain", () -> {
                 panel(g, 0, 0, 190, 56, col, 6);
                 push(g);
@@ -287,7 +291,7 @@ final class StarkHud {
             safe(g, "environment", () -> environment(g, font, col, p, level, mode));
             end(g);
         }
-        if (cfg.modReactor.get() && begin(g, "reactor", idx++, 0, 1, 400, 124, 0, 62f / k, el)) {
+        if (cfg.modReactor.get() && begin(g, "reactor", idx++, 0, 1, 360, 30, 0, 64f / k, el)) {
             safe(g, "reactor", () -> reactor(g, font, col, p, now, mode));
             end(g);
         }
@@ -461,8 +465,9 @@ final class StarkHud {
     }
 
     private static void diagnostics(GuiGraphics g, Font f, int col, LocalPlayer p, long now) {
-        panel(g, 0, 0, 190, 132, col, 8);
+        panel(g, 0, 0, 190, 164, col, 8);
         header(g, f, "SUIT DIAGNOSTICS", 10, 6, col, 170);
+        energyBlock(g, f, col, now, 8, 118);
         int[] pc = new int[4];
         for (int i = 0; i < 4; i++) pc[i] = IronHudExtras.integrity(p.getItemBySlot(SLOTS[i]));
         int cx = 36, y = 22;
@@ -621,75 +626,56 @@ final class StarkHud {
     }
 
     private static void reactor(GuiGraphics g, Font f, int col, LocalPlayer p, long now, IronHudExtras.Mode mode) {
-        int cx = 200, cy = 48;
-        float en = energySm < 0f ? 1f : Mth.clamp(energySm / 100f, 0f, 1f);
-        boolean low = energySm >= 0f && energySm < 20f;
-        int bar = low && (now / 250) % 2 == 0 ? RED : col;
-        // stats plate
-        int py = 88;
-        panel(g, 20, py, 360, 28, col, 8);
+        // slim telemetry strip: ALT / SPD / INTEGRITY / FLIGHT TIME
+        for (int i = 0; i < 360; i += 2) {
+            int al = (int) (150 * (1.0 - Math.abs(i - 180) / 180.0));
+            g.fill(i, 28, i + 2, 29, a(col, al));
+        }
         String alt = (int) p.getY() + " m";
         String spd = String.format(Locale.ROOT, "%.1f m/s", IronHudExtras.speed());
-        int[] pcs = new int[4];
         int sum = 0, n = 0;
         for (int i = 0; i < 4; i++) {
-            pcs[i] = IronHudExtras.integrity(p.getItemBySlot(SLOTS[i]));
-            if (pcs[i] >= 0) {
-                sum += pcs[i];
+            int v = IronHudExtras.integrity(p.getItemBySlot(SLOTS[i]));
+            if (v >= 0) {
+                sum += v;
                 n++;
             }
         }
         String integ = n == 0 ? "--" : (sum / n) + "%";
-        stat(g, f, 30, py + 4, "ALT", alt, col);
-        stat(g, f, 118, py + 4, "SPD", spd, col);
-        stat(g, f, 236, py + 4, "INTEGRITY", integ, col);
-        stat(g, f, 322, py + 4, "FLIGHT TIME", flightTime(energySm < 0f ? -1f : energySm), col);
-        // energy bars on either side
-        for (int side = -1; side <= 1; side += 2) {
-            for (int i = 0; i < 10; i++) {
-                int x = side < 0 ? cx - 44 - (i + 1) * 12 : cx + 44 + i * 12;
-                float local = Mth.clamp(en * 10f - i, 0f, 1f);
-                int h = 10;
-                int y = 44;
-                int skew = side * 3;
-                for (int r = 0; r < h; r++) {
-                    int off = Math.round(skew * (r - h / 2f) / (h / 2f));
-                    g.fill(x + off, y + r, x + off + 10, y + r + 1, a(col, 40));
-                    if (local > 0f) g.fill(x + off, y + r, x + off + Math.max(1, Math.round(10 * local)), y + r + 1,
-                            a(bar, 235));
-                }
-            }
-        }
-        // reactor
+        stat(g, f, 14, 2, "ALT", alt, col);
+        stat(g, f, 100, 2, "SPD", spd, col);
+        stat(g, f, 202, 2, "INTEGRITY", integ, col);
+        stat(g, f, 286, 2, "FLIGHT TIME", flightTime(energySm < 0f ? -1f : energySm), col);
+    }
+
+    /** Small arc reactor + segmented energy bar, drawn inside the diagnostics panel. */
+    private static void energyBlock(GuiGraphics g, Font f, int col, long now, int x, int y) {
+        float en = energySm < 0f ? 1f : Mth.clamp(energySm / 100f, 0f, 1f);
+        boolean low = energySm >= 0f && energySm < 20f;
+        int bar = low && (now / 250) % 2 == 0 ? RED : col;
         float pulse = 0.55f + 0.45f * Mth.sin(now * (low ? 0.012f : 0.004f));
-        disc(g, cx, cy, 31, a(0x02101A, 190));
-        IronHud.ellipse(g, cx, cy, 34, 34, a(col, 255), 140);
-        IronHud.ellipse(g, cx, cy, 33, 33, a(col, 120), 140);
-        IronHud.ellipse(g, cx, cy, 27, 27, a(col, 150), 110);
-        int ticks = 36;
+        int cx = x + 17, cy = y + 17;
+        disc(g, cx, cy, 13, a(0x02101A, 160));
+        IronHud.ellipse(g, cx, cy, 16, 16, a(col, 230), 120);
+        int ticks = 24;
         for (int i = 0; i < ticks; i++) {
             double an = i * Math.PI * 2 / ticks - Math.PI / 2;
             boolean lit = i / (float) ticks < en;
-            int x1 = cx + (int) Math.round(Math.cos(an) * 29);
-            int y1 = cy + (int) Math.round(Math.sin(an) * 29);
-            int x2 = cx + (int) Math.round(Math.cos(an) * 25);
-            int y2 = cy + (int) Math.round(Math.sin(an) * 25);
-            IronHud.line(g, x1, y1, x2, y2, a(lit ? bar : col, lit ? 230 : 45));
+            IronHud.line(g, cx + (int) Math.round(Math.cos(an) * 14), cy + (int) Math.round(Math.sin(an) * 14),
+                    cx + (int) Math.round(Math.cos(an) * 11), cy + (int) Math.round(Math.sin(an) * 11),
+                    a(lit ? bar : col, lit ? 230 : 45));
         }
-        // rotating arcs
-        for (int arc = 0; arc < 3; arc++) {
-            for (int i = 0; i < 16; i++) {
-                double an = now * 0.0012 + arc * Math.PI * 2 / 3 + i * 0.045;
-                g.fill(cx + (int) Math.round(Math.cos(an) * 21), cy + (int) Math.round(Math.sin(an) * 21),
-                        cx + (int) Math.round(Math.cos(an) * 21) + 1, cy + (int) Math.round(Math.sin(an) * 21) + 1,
-                        a(WHITE, 170));
-            }
+        for (int i = 0; i < 8; i++) {
+            double an = now * 0.0015 + i * 0.1;
+            g.fill(cx + (int) Math.round(Math.cos(an) * 8), cy + (int) Math.round(Math.sin(an) * 8),
+                    cx + (int) Math.round(Math.cos(an) * 8) + 1, cy + (int) Math.round(Math.sin(an) * 8) + 1,
+                    a(WHITE, 150));
         }
-        disc(g, cx, cy, 14, a(bar, (int) (60 + 70 * pulse)));
-        triangle(g, cx, cy + 1, 11, a(WHITE, (int) (170 + 85 * pulse)));
-        triangle(g, cx, cy + 1, 6, a(bar, 255));
-        String top = "SUIT ENERGY " + (energySm < 0f ? "--" : Math.round(energySm) + "%");
-        scaled(g, f, top, cx, 4, 0.85f, a(WHITE, 255), true);
+        disc(g, cx, cy, 6, a(bar, (int) (60 + 70 * pulse)));
+        triangle(g, cx, cy + 1, 5, a(WHITE, (int) (180 + 70 * pulse)));
+        scaled(g, f, "SUIT ENERGY", x + 40, y + 2, 0.75f, a(WHITE, 220), false);
+        scaled(g, f, energySm < 0f ? "--" : Math.round(energySm) + "%", x + 40, y + 11, 1.3f, a(bar, 255), false);
+        seg(g, x + 40, y + 28, 134, 5, 14, en, bar);
     }
 
     private static void stat(GuiGraphics g, Font f, int x, int y, String label, String value, int col) {
@@ -865,4 +851,68 @@ final class StarkHud {
             IronHud.px(g, cx + ox, cy + oy, IronHud.argb(col, 70 + (Math.abs(i) < 6 ? 60 : 0)));
         }
     }
+
+    // ------------------------------------------------------------------ attitude (pitch + roll)
+
+    /** Roll arc over the reticle and a fading pitch ladder. Only in flight, kept thin so the centre stays clear. */
+    private static void attitude(GuiGraphics g, Font f, int col, LocalPlayer p, IronHudExtras.Mode mode, long now) {
+        boolean flying = mode == IronHudExtras.Mode.FLIGHT || p.getAbilities().flying
+                || (!p.onGround() && IronHudExtras.speed() > 6.0);
+        float want = flying ? 1f : 0f;
+        attAlpha = sm(attAlpha, want, 5f);
+        if (attAlpha < 0.03f) return;
+        int al = (int) (255 * attAlpha);
+        float roll = IronHudExtras.roll();
+        float pitch = -p.getXRot();
+        int cx = W / 2, cy = H / 2;
+        float r = 118f * k;
+
+        // roll scale: arc from -60 to +60 degrees over the top, rotates with the horizon
+        push(g);
+        g.pose().translate(cx, cy, 0);
+        g.pose().mulPose(com.mojang.math.Axis.ZP.rotationDegrees(roll));
+        for (int d = -60; d <= 60; d += 5) {
+            double an = Math.toRadians(d - 90);
+            boolean major = d % 30 == 0;
+            float len = major ? 9f * k : 5f * k;
+            int x1 = (int) Math.round(Math.cos(an) * r), y1 = (int) Math.round(Math.sin(an) * r);
+            int x2 = (int) Math.round(Math.cos(an) * (r - len)), y2 = (int) Math.round(Math.sin(an) * (r - len));
+            IronHud.line(g, x1, y1, x2, y2, a(col, (int) ((major ? 200 : 110) * attAlpha)));
+        }
+        pop(g);
+        // fixed roll pointer
+        int py = cy - (int) r;
+        IronHud.line(g, cx, py + 1, cx - 5, py - 6, a(WHITE, al));
+        IronHud.line(g, cx, py + 1, cx + 5, py - 6, a(WHITE, al));
+        IronHud.line(g, cx - 5, py - 6, cx + 5, py - 6, a(WHITE, al));
+
+        // pitch ladder, rotated by roll, with an open middle
+        push(g);
+        g.pose().translate(cx, cy, 0);
+        g.pose().mulPose(com.mojang.math.Axis.ZP.rotationDegrees(roll));
+        float ppd = 3.2f * k;
+        for (int d = -40; d <= 40; d += 10) {
+            float off = (pitch - d) * ppd;
+            if (Math.abs(off) > r * 0.8f) continue;
+            float fade = 1f - Math.abs(off) / (r * 0.8f);
+            int a2 = (int) ((d == 0 ? 190 : 120) * fade * attAlpha);
+            int in = (int) (30 * k), out = (int) ((d == 0 ? 78 : 52) * k);
+            int y = Math.round(off);
+            g.fill(-out, y, -in, y + 1, a(col, a2));
+            g.fill(in, y, out, y + 1, a(col, a2));
+            if (d != 0) {
+                g.fill(-out, y + (d > 0 ? 0 : -3), -out + 1, y + (d > 0 ? 4 : 1), a(col, a2));
+                g.fill(out - 1, y + (d > 0 ? 0 : -3), out, y + (d > 0 ? 4 : 1), a(col, a2));
+                String t = String.valueOf(Math.abs(d));
+                g.drawString(f, t, out + 3, y - 4, a(col, a2), false);
+                g.drawString(f, t, -out - 3 - f.width(t), y - 4, a(col, a2), false);
+            }
+        }
+        pop(g);
+        // readout
+        String ro = String.format(Locale.ROOT, "P %+d\u00B0   R %+d\u00B0", Math.round(pitch), Math.round(roll));
+        scaled(g, f, ro, cx, cy + (int) (r + 8 * k), 0.8f, a(col, al), true);
+    }
+
+    private static float attAlpha;
 }

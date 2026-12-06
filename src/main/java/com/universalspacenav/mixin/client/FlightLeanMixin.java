@@ -18,9 +18,11 @@ public abstract class FlightLeanMixin {
     private void usn$lean(AbstractClientPlayer player, PoseStack ps, float bob, float yBodyRot, float partial, float scale,
             CallbackInfo ci) {
         float l = IronFlight.leanFor(player, partial);
-        if (l == 0.0F) return;
+        float bk = IronFlight.bankFor(player, partial);
+        if (l == 0.0F && bk == 0.0F) return;
         ps.translate(0.0D, 0.9D, 0.0D);
         ps.mulPose(Axis.XP.rotationDegrees(-l));
+        ps.mulPose(Axis.ZP.rotationDegrees(-bk));
         ps.translate(0.0D, -0.9D, 0.0D);
     }
 }

@@ -184,6 +184,7 @@ public final class UsnConfig {
         public final ModConfigSpec.BooleanValue modWarnings;
         public final ModConfigSpec.BooleanValue modBrackets;
         public final ModConfigSpec.BooleanValue modHorizon;
+        public final ModConfigSpec.BooleanValue collisionWarning;
         public final ModConfigSpec.BooleanValue modStatus;
         public final ModConfigSpec.BooleanValue modWaypoints;
         public final ModConfigSpec.BooleanValue modDamageDirection;
@@ -254,6 +255,8 @@ public final class UsnConfig {
             modCompass = b.comment("Compass strip and mode label (top centre).").define("compass", true);
             modWarnings = b.comment("Flashing warnings.").define("warnings", true);
             modBrackets = b.comment("Targeting brackets drawn over creatures in the world.").define("targetBrackets", true);
+            collisionWarning = b.comment("At high speed, outline the blocks you are about to hit (cyan, then amber, then red).")
+                    .define("collisionWarning", true);
             modHorizon = b.comment("Artificial horizon in flight mode.").define("horizon", true);
             modStatus = b.comment("Energy bar, altitude, speed, integrity and coordinates (bottom centre).").define("status", true);
             modWaypoints = b.comment("Waypoint markers in the world and on the compass.").define("waypoints", true);

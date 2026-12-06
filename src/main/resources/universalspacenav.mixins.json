@@ -26,6 +26,7 @@
     "client.RenderTypeDrawProbeMixin",
     "client.MarvelHudHideMixin",
     "client.FlightLeanMixin",
+    "client.FlightPoseMixin",
     "client.MarvelLegacyPowerHudHideMixin"
   ]
 }

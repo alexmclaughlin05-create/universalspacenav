@@ -138,6 +138,17 @@ final class IronHudWorld {
                 corner(g, x + halfW + o, y - halfH - o, -1, 1, len + 3, 1, c2);
                 corner(g, x - halfW - o, y + halfH + o, 1, -1, len + 3, 1, c2);
                 corner(g, x + halfW + o, y + halfH + o, -1, -1, len + 3, 1, c2);
+                // rotating lock ring
+                int rr = Math.max(halfW, halfH) + 12;
+                for (int q = 0; q < 4; q++) {
+                    double base = now * 0.0035D + q * Math.PI / 2;
+                    for (int st = 0; st < 14; st++) {
+                        double an = base + st * 0.055D;
+                        g.fill(x + (int) Math.round(Math.cos(an) * rr), y + (int) Math.round(Math.sin(an) * rr),
+                                x + (int) Math.round(Math.cos(an) * rr) + 2, y + (int) Math.round(Math.sin(an) * rr) + 2,
+                                IronHud.argb(color, 200));
+                    }
+                }
                 IronHud.text(g, font, "LOCK", x - font.width("LOCK") / 2, y - halfH - o - 11,
                         IronHud.argb(color, 150 + (int) (105 * pulse)));
                 // health bar
