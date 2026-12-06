@@ -47,9 +47,6 @@ public final class IronHud {
     private static final int YELLOW = 0xFFD24A;
     private static final int ALLY = 0x4AF0C8;
 
-    /** Terrain scan radius in blocks (the scan is (2R+1) x (2R+1) columns). */
-    private static final int TR = 14;
-    private static final int TN = TR * 2 + 1;
 
     static final int KIND_HOSTILE = 0;
     static final int KIND_PLAYER = 1;
@@ -73,11 +70,6 @@ public final class IronHud {
 
     static final List<Blip> BLIPS = new ArrayList<>();
     private static long lastScan = Long.MIN_VALUE;
-    private static long lastTerrain = Long.MIN_VALUE;
-    private static final float[] TERRAIN_DH = new float[TN * TN];
-    private static final boolean[] TERRAIN_WATER = new boolean[TN * TN];
-    private static final boolean[] TERRAIN_OK = new boolean[TN * TN];
-    private static double groundBase;
     private static long combatUntil = 0L;
     /** 0 = automatic, 1 = forced combat, 2 = forced exploration. */
     private static int override = 0;
@@ -177,7 +169,9 @@ public final class IronHud {
         if (hostilesNear > 0 || p.hurtTime > 0) combatUntil = now + 6000L;
 
         IronHudExtras.Mode mode = IronHudExtras.pickMode(p, level, now < combatUntil, override, energy);
-        int col = mode == IronHudExtras.Mode.EXPLORATION ? UsnConfig.CLIENT.ironHudColor.get() : mode.color;
+        int cfgCol = UsnConfig.CLIENT.ironHudColor.get();
+        if (cfgCol == 0x35E6FF) cfgCol = IronHudStyle.ICE; // softer default so the HUD is not one flat blue
+        int col = mode == IronHudExtras.Mode.EXPLORATION ? cfgCol : mode.color;
         if (mode == IronHudExtras.Mode.EMERGENCY && pulse < 0.5F) col = 0x9A1010;
 
         IronHudExtras.update(mc, p, level, now, mode, energy, hostilesNear, true);
@@ -197,6 +191,7 @@ public final class IronHud {
             g.pose().pushPose();
             g.pose().translate(18 + cfg.radarX.get(), h - 18 + cfg.radarY.get(), 0);
             g.pose().scale(s, s, 1);
+            IronHudStyle.glass(g, -8, -82, 142, 100, col);
             radar(g, font, col, p, now, hostiles, life, players);
             g.pose().popPose();
         }
@@ -353,34 +348,15 @@ public final class IronHud {
     // ------------------------------------------------------------------ frame + compass
 
     private static void frame(GuiGraphics g, int w, int h, int col, long now) {
-        int c = argb(col, 200);
-        int dim = argb(col, 70);
-        int m = 8;
-        int len = 26;
-        // corner brackets
-        g.fill(m, m, m + len, m + 2, c);
-        g.fill(m, m, m + 2, m + len, c);
-        g.fill(w - m - len, m, w - m, m + 2, c);
-        g.fill(w - m - 2, m, w - m, m + len, c);
-        g.fill(m, h - m - 2, m + len, h - m, c);
-        g.fill(m, h - m - len, m + 2, h - m, c);
-        g.fill(w - m - len, h - m - 2, w - m, h - m, c);
-        g.fill(w - m - 2, h - m - len, w - m, h - m, c);
-        // thin edge lines with small ticks
-        g.fill(m + len + 6, m, w / 2 - 150, m + 1, dim);
-        g.fill(w / 2 + 150, m, w - m - len - 6, m + 1, dim);
-        g.fill(m + len + 6, h - m - 1, w - m - len - 6, h - m, dim);
-        for (int i = 0; i < 10; i++) {
-            int y = h / 2 - 60 + i * 12;
-            g.fill(m, y, m + (i % 3 == 0 ? 8 : 4), y + 1, dim);
-            g.fill(w - m - (i % 3 == 0 ? 8 : 4), y, w - m, y + 1, dim);
-        }
+        IronHudStyle.visor(g, w, h, col, now);
         // slow scan line sweeping down the visor
         float f = (now % 5000L) / 5000.0F;
         int sy = (int) (f * h);
-        g.fill(0, sy, w, sy + 1, argb(col, 22));
-        g.fill(0, sy - 1, w, sy, argb(col, 10));
-        g.fill(0, sy + 1, w, sy + 2, argb(col, 10));
+        g.fill(0, sy, w, sy + 1, argb(col, 26));
+        g.fill(0, sy - 1, w, sy, argb(col, 12));
+        g.fill(0, sy + 1, w, sy + 2, argb(col, 12));
+        IronHudStyle.edgeShade(g, 0, 30, 200, h - 60, true);
+        IronHudStyle.edgeShade(g, w, 30, 200, h - 60, false);
     }
 
     private static void compass(GuiGraphics g, Font font, int w, int col, LocalPlayer p, ClientLevel level, IronHudExtras.Mode mode, int override) {
@@ -484,7 +460,7 @@ public final class IronHud {
         g.fill(cx - 1, cy - 1, cx + 2, cy + 2, argb(WHITE, 255));
         g.fill(cx, cy - 4, cx + 1, cy - 2, argb(WHITE, 255));
 
-        text(g, font, "SCAN  " + (int) range + "m", 0, cy - RY - 14, argb(col, 255));
+        text(g, font, "SCAN  " + (int) range + "m", 0, cy - RY - 14, argb(IronHudStyle.AMBER, 255));
         String sub = "HOSTILE " + hostiles + "   LIFE " + life + "   PLAYERS " + players;
         text(g, font, sub, 0, cy + RY + 10, argb(col, 190));
     }
@@ -534,125 +510,7 @@ public final class IronHud {
     // ------------------------------------------------------------------ 3D terrain scan
 
     private static void terrain(Minecraft mc, GuiGraphics g, Font font, int col, LocalPlayer p, ClientLevel level) {
-        float s = UsnConfig.CLIENT.ironHudScale.get().floatValue();
-        refreshTerrain(p, level);
-
-        final int cell = 4;
-        final int rowH = 2;
-        final float hs = 1.5F;
-        int panelW = TN * cell;
-        int panelH = TN * rowH + 40;
-        int w = g.guiWidth();
-        int h = g.guiHeight();
-
-        g.pose().pushPose();
-        g.pose().translate(w - 18 - panelW * s + UsnConfig.CLIENT.terrainX.get(), h - 18 + UsnConfig.CLIENT.terrainY.get(), 0);
-        g.pose().scale(s, s, 1);
-
-        int cx0 = panelW / 2;
-        int cy0 = -22 - TR * rowH; // ground line of the player's row
-
-        // faint base plate
-        for (int i = 0; i < 4; i++) {
-            ellipse(g, cx0, cy0, TR * cell + i, TR * rowH + i / 2, argb(col, 50 - i * 10), 140);
-        }
-        ellipse(g, cx0, cy0, TR * cell, TR * rowH + 2, argb(col, 200), 160);
-
-        // far rows first so near columns draw over them
-        for (int b = TR; b >= -TR; b--) {
-            for (int a = -TR; a <= TR; a++) {
-                if (a * a + b * b > TR * TR) continue;
-                int idx = (a + TR) * TN + (b + TR);
-                if (!TERRAIN_OK[idx]) continue;
-                float dh = TERRAIN_DH[idx];
-                int gy = cy0 - b * rowH;
-                int top = gy - Math.round(dh * hs);
-                int sx = cx0 + a * cell - cell / 2;
-                float f = 0.35F + 0.65F * ((dh + 12.0F) / 24.0F);
-                int base = TERRAIN_WATER[idx] ? WATER : col;
-                int topC = argb(scale(base, Mth.clamp(f, 0.2F, 1.0F)), 235);
-                int frontC = argb(scale(base, Mth.clamp(f * 0.42F, 0.08F, 1.0F)), 215);
-                g.fill(sx, top, sx + cell, gy + rowH, frontC);
-                g.fill(sx, top, sx + cell, top + 1, topC);
-            }
-        }
-
-        // entities standing on the scan
-        for (int i = BLIPS.size() - 1; i >= 0; i--) {
-            Blip bl = BLIPS.get(i);
-            if (Math.abs(bl.a) > TR || Math.abs(bl.b) > TR) continue;
-            if (bl.a * bl.a + bl.b * bl.b > TR * TR) continue;
-            int color = kindColor(bl.kind);
-            float dh = (float) Mth.clamp(bl.e.getY() - groundBase, -12.0D, 12.0D);
-            int ex = cx0 + (int) Math.round(bl.a * cell);
-            int ey = cy0 - (int) Math.round(bl.b * rowH) - Math.round(dh * hs);
-            line(g, ex, ey, ex, ey - 8, argb(color, 220));
-            g.fill(ex - 1, ey - 10, ex + 2, ey - 7, argb(color, 255));
-        }
-        // you
-        int py = cy0;
-        line(g, cx0, py, cx0, py - 12, argb(WHITE, 255));
-        g.fill(cx0 - 2, py - 15, cx0 + 3, py - 11, argb(GOLD, 255));
-
-        text(g, font, "TERRAIN SCAN", 0, cy0 - TR * rowH - 46, argb(col, 255));
-        String alt = "ALT " + (int) p.getY();
-        textRight(g, font, alt, panelW, cy0 - TR * rowH - 46, argb(col, 190));
-        g.pose().popPose();
-    }
-
-    private static void refreshTerrain(LocalPlayer p, ClientLevel level) {
-        long t = level.getGameTime();
-        if (t - lastTerrain < 3 && lastTerrain != Long.MIN_VALUE && t >= lastTerrain) return;
-        lastTerrain = t;
-        double yaw = Math.toRadians(p.getYRot());
-        double fx = -Math.sin(yaw);
-        double fz = Math.cos(yaw);
-        double rx = -Math.cos(yaw);
-        double rz = -Math.sin(yaw);
-        double px = p.getX();
-        double pz = p.getZ();
-        int py = Mth.floor(p.getY());
-        groundBase = p.getY();
-        BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos();
-        boolean underground = !level.canSeeSky(p.blockPosition());
-        for (int a = -TR; a <= TR; a++) {
-            for (int b = -TR; b <= TR; b++) {
-                int idx = (a + TR) * TN + (b + TR);
-                if (a * a + b * b > TR * TR) {
-                    TERRAIN_OK[idx] = false;
-                    continue;
-                }
-                int wx = Mth.floor(px + a * rx + b * fx);
-                int wz = Mth.floor(pz + a * rz + b * fz);
-                pos.set(wx, py, wz);
-                if (!level.hasChunkAt(pos)) {
-                    TERRAIN_OK[idx] = false;
-                    continue;
-                }
-                int surface;
-                if (underground) {
-                    // look for the floor near the player instead of the sky surface
-                    surface = Integer.MIN_VALUE;
-                    for (int y = py + 6; y >= py - 12; y--) {
-                        pos.set(wx, y, wz);
-                        if (!level.getBlockState(pos).isAir()) {
-                            surface = y;
-                            break;
-                        }
-                    }
-                    if (surface == Integer.MIN_VALUE) {
-                        TERRAIN_OK[idx] = false;
-                        continue;
-                    }
-                } else {
-                    surface = level.getHeight(Heightmap.Types.MOTION_BLOCKING, wx, wz) - 1;
-                }
-                pos.set(wx, surface, wz);
-                TERRAIN_WATER[idx] = level.getFluidState(pos).is(FluidTags.WATER);
-                TERRAIN_DH[idx] = Mth.clamp((float) (surface + 1 - p.getY()), -12.0F, 12.0F);
-                TERRAIN_OK[idx] = true;
-            }
-        }
+        IronHudTerrain.render(mc, g, font, col, p, level);
     }
 
     // ------------------------------------------------------------------ target lock + survey

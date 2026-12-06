@@ -169,6 +169,9 @@ public final class UsnConfig {
         public final ModConfigSpec.ConfigValue<String> ironHudAssistant;
         public final ModConfigSpec.ConfigValue<String> ironHudCall;
         public final ModConfigSpec.DoubleValue ironHudOpacity;
+        public final ModConfigSpec.BooleanValue ironFlight360;
+        public final ModConfigSpec.DoubleValue ironFlightSpeed;
+        public final ModConfigSpec.BooleanValue ironFlightLean;
         public final ModConfigSpec.BooleanValue modRadar;
         public final ModConfigSpec.BooleanValue modDiagnostics;
         public final ModConfigSpec.BooleanValue modSidePanel;
@@ -205,6 +208,12 @@ public final class UsnConfig {
             ironHudCall = b.comment("What the assistant calls you.").define("assistantCallsYou", "sir");
             ironHudOpacity = b.comment("How solid the HUD is (1.0 = fully visible, 0.3 = very faint).")
                     .defineInRange("opacity", 1.0D, 0.2D, 1.0D);
+            ironFlight360 = b.comment("Free 360 degree flight with the Iron Man suits: W flies where you look (up and down too), S backs up, A/D strafe, jump/sneak rise and sink.")
+                    .define("flight360", true);
+            ironFlightSpeed = b.comment("Speed of 360 degree flight in blocks per tick (0.5 = about 10 blocks per second).")
+                    .defineInRange("flightSpeed", 0.55D, 0.1D, 3.0D);
+            ironFlightLean = b.comment("Tilt your body into the flight direction and show thruster flames.")
+                    .define("flightLean", true);
             b.push("modules");
             modRadar = b.comment("Radar disc (bottom left).").define("radar", true);
             modDiagnostics = b.comment("Suit name, armor integrity and mode readouts (top left).").define("diagnostics", true);

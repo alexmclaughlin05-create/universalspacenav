@@ -122,3 +122,8 @@
 - Scanner HUD: damage direction arc around the crosshair showing where a hit came from (with the attacker's name and distance), fading after about 3 seconds.
 - Waypoints: /usnwp add [name], home, track <name>, untrack, remove <name>, list, clear; optional key "Add waypoint here". Saved in config/universalspacenav-waypoints.txt (per dimension). Shown as diamonds in the world, as markers on the compass, and as HOME / tracked rows with distance, direction and arrival time on the left panel.
 - Scanner HUD settings: opacity, an on/off switch for every module (ironhud.modules.*) and pixel offsets for the radar, left panel, right panel and terrain scan (ironhud.positions.*).
+
+## 0.1.36
+- Scanner HUD restyle: helmet visor frame with glowing slits, edge darkening and scanlines, smoked-glass panels, amber headers, softer ice-white default colour.
+- Terrain scan rebuilt as a real 3D view (height grid drawn with a ray caster): hills hide what is behind them, height colours, range marks, contact pillars, scan sweep.
+- Free 360 degree flight for the Marvel Iron Man suits (config `flight360`, `flightSpeed`, `flightLean`): W flies where you look, S backs up, A/D strafe, release to hover; body leans into flight with thruster particles.
