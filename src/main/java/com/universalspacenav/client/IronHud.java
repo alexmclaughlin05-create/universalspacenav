@@ -169,71 +169,30 @@ public final class IronHud {
         if (hostilesNear > 0 || p.hurtTime > 0) combatUntil = now + 6000L;
 
         IronHudExtras.Mode mode = IronHudExtras.pickMode(p, level, now < combatUntil, override, energy);
-        int cfgCol = UsnConfig.CLIENT.ironHudColor.get();
-        if (cfgCol == 0x35E6FF) cfgCol = IronHudStyle.ICE; // softer default so the HUD is not one flat blue
-        int col = mode == IronHudExtras.Mode.EXPLORATION ? cfgCol : mode.color;
+        int col = switch (mode) {
+            case EXPLORATION -> cfg.ironHudColor.get();
+            case COMBAT -> cfg.colorCombat.get();
+            case SPACE -> cfg.colorSpace.get();
+            case UNDERWATER -> cfg.colorUnderwater.get();
+            default -> mode.color;
+        };
         if (mode == IronHudExtras.Mode.EMERGENCY && pulse < 0.5F) col = 0x9A1010;
 
         IronHudExtras.update(mc, p, level, now, mode, energy, hostilesNear, true);
 
         IronHudWorld.damageTick(p, now);
 
-        frame(g, w, h, col, now);
-        if (cfg.modCompass.get()) compass(g, font, w, col, p, level, mode, override);
-
-        // targeting brackets, waypoint markers and the damage arc sit over the world
+        // in-world overlays first: targeting brackets, waypoint markers and the damage arc
         if (cfg.modBrackets.get()) IronHudWorld.brackets(g, font, mc, w, h, col, pt, target, now);
         if (cfg.modWaypoints.get()) IronHudWorld.markers(g, font, mc, level, p, w, h);
         if (cfg.modDamageDirection.get()) IronHudWorld.damageArc(g, font, w, h, now);
 
-        // radar: bottom left
-        if (cfg.modRadar.get()) {
-            g.pose().pushPose();
-            g.pose().translate(18 + cfg.radarX.get(), h - 18 + cfg.radarY.get(), 0);
-            g.pose().scale(s, s, 1);
-            IronHudStyle.glass(g, -8, -82, 142, 100, col);
-            radar(g, font, col, p, now, hostiles, life, players);
-            g.pose().popPose();
-        }
-
-        // suit diagnostics and mode readouts: top left
-        if (cfg.modDiagnostics.get()) {
-            g.pose().pushPose();
-            g.pose().translate(18 + cfg.leftX.get(), 40 + cfg.leftY.get(), 0);
-            g.pose().scale(s, s, 1);
-            IronHudExtras.renderLeft(g, font, col, p, level, mode, energy);
-            g.pose().popPose();
-        }
-
-        // right column
-        if (cfg.modSidePanel.get()) {
-            g.pose().pushPose();
-            g.pose().translate(w - 18 + cfg.rightX.get(), 40 + cfg.rightY.get(), 0);
-            g.pose().scale(s, s, 1);
-            boolean fighting = mode == IronHudExtras.Mode.COMBAT
-                    || (mode == IronHudExtras.Mode.EMERGENCY && hostiles > 0);
-            if (fighting) {
-                threats(g, font, col, hostiles, life, players, pulse);
-                if (target != null) targetLock(g, font, col, p, target, pulse);
-            } else if (mode == IronHudExtras.Mode.STEALTH) {
-                threats(g, font, col, hostiles, life, players, pulse);
-            } else {
-                survey(g, font, col, p, level, hostiles, life, players);
-            }
-            g.pose().popPose();
-        }
-
-        // terrain scan: bottom right
-        if (cfg.ironHudTerrain.get() && mode != IronHudExtras.Mode.STEALTH) {
-            terrain(mc, g, font, col, p, level);
-        }
+        // the visor layout (helmet border, panels, reactor, reticle)
+        StarkHud.render(g, mc, p, level, pt, now, mode, col, energy, target, override);
 
         if (mode == IronHudExtras.Mode.FLIGHT && cfg.modHorizon.get()) {
             IronHudExtras.renderHorizon(g, font, col, w, h, p);
         }
-        if (cfg.modWarnings.get()) IronHudExtras.renderWarnings(g, font, w, now, p, energy, mode);
-        IronHudExtras.renderAssistant(g, font, w, h, col, now);
-        if (cfg.modStatus.get()) status(g, font, w, h, col, p, level);
         IronHudExtras.renderBoot(g, font, w, h, col, now);
     }
 
@@ -283,6 +242,8 @@ public final class IronHud {
 
     /** Overall HUD opacity (config), set at the start of every frame. */
     private static float opacity = 1.0F;
+    static float opacity() { return opacity; }
+    static void setOpacity(float o) { opacity = o; }
 
     static int argb(int rgb, int a) {
         return (Mth.clamp(Math.round(a * opacity), 0, 255) << 24) | (rgb & 0xFFFFFF);
@@ -509,13 +470,9 @@ public final class IronHud {
 
     // ------------------------------------------------------------------ 3D terrain scan
 
-    private static void terrain(Minecraft mc, GuiGraphics g, Font font, int col, LocalPlayer p, ClientLevel level) {
-        IronHudTerrain.render(mc, g, font, col, p, level);
-    }
-
     // ------------------------------------------------------------------ target lock + survey
 
-    private static String threatLevel(LivingEntity e) {
+    static String threatLevel(LivingEntity e) {
         float mh = e.getMaxHealth();
         if (mh >= 200.0F) return "EXTREME";
         if (mh >= 60.0F) return "HIGH";
@@ -523,7 +480,7 @@ public final class IronHud {
         return "LOW";
     }
 
-    private static int threatColor(String level) {
+    static int threatColor(String level) {
         return switch (level) {
             case "EXTREME" -> 0xFF3030;
             case "HIGH" -> 0xFF7A30;
@@ -603,7 +560,7 @@ public final class IronHud {
     // ------------------------------------------------------------------ bottom status
 
     /** Marvel suit energy as a percent (0-100), lowest over the worn pieces, or -1 if unknown. */
-    private static float suitEnergy(LocalPlayer p) {
+    static float suitEnergy(LocalPlayer p) {
         if (!energyLooked) {
             energyLooked = true;
             try {

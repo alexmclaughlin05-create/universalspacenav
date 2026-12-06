@@ -16,30 +16,36 @@ final class IronHudStyle {
     private IronHudStyle() {
     }
 
-    /** Helmet frame (the glowing slits take the mode colour), edge darkening and faint scanlines. */
-    static void visor(GuiGraphics g, int w, int h, int col, long now) {
-        // vignette: horizontal edges drawn column by column, vertical edges as gradients
+    /** Helmet frame tinted with the border colour, with an inner glow, edge darkening and faint scanlines. */
+    static void visor(GuiGraphics g, int w, int h, int rgb, long now) {
         int v = 46;
         for (int i = 0; i < v; i++) {
-            int a = (int) (70 * Math.pow(1.0 - i / (double) v, 2));
-            g.fill(i, 0, i + 1, h, a << 24);
-            g.fill(w - 1 - i, 0, w - i, h, a << 24);
+            int al = (int) (70 * Math.pow(1.0 - i / (double) v, 2));
+            g.fill(i, 0, i + 1, h, al << 24);
+            g.fill(w - 1 - i, 0, w - i, h, al << 24);
         }
-        g.fillGradient(0, 0, w, 60, 0x66000000, 0x00000000);
-        g.fillGradient(0, h - 70, w, h, 0x00000000, 0x77000000);
+        // inner glow in the border colour
+        int glow = 0x5A000000 | (rgb & 0xFFFFFF);
+        int none = rgb & 0xFFFFFF;
+        g.fillGradient(0, 0, w, 44, glow, none);
+        g.fillGradient(0, h - 44, w, h, none, glow);
+        for (int i = 0; i < 30; i++) {
+            int al = (int) (60 * Math.pow(1.0 - i / 30.0, 2));
+            int c = (al << 24) | (rgb & 0xFFFFFF);
+            g.fill(i, 44, i + 1, h - 44, c);
+            g.fill(w - 1 - i, 44, w - i, h - 44, c);
+        }
 
-        // the frame picture; its light slits are white so the tint colours them
         RenderSystem.enableBlend();
         RenderSystem.defaultBlendFunc();
-        float r = ((col >> 16) & 255) / 255f, gg = ((col >> 8) & 255) / 255f, b = (col & 255) / 255f;
-        float pulse = 0.82f + 0.18f * Mth.sin(now * 0.004f);
-        RenderSystem.setShaderColor(Mth.lerp(0.55f, 1f, r) * pulse, Mth.lerp(0.55f, 1f, gg) * pulse,
-                Mth.lerp(0.55f, 1f, b) * pulse, 0.97f);
+        float r = ((rgb >> 16) & 255) / 255f, gg = ((rgb >> 8) & 255) / 255f, b = (rgb & 255) / 255f;
+        float pulse = 0.85f + 0.15f * Mth.sin(now * 0.004f);
+        RenderSystem.setShaderColor(Mth.lerp(0.35f, 1f, r) * pulse, Mth.lerp(0.35f, 1f, gg) * pulse,
+                Mth.lerp(0.35f, 1f, b) * pulse, 0.97f);
         g.blit(VISOR, 0, 0, w, h, 0f, 0f, 1024, 576, 1024, 576);
         RenderSystem.setShaderColor(1f, 1f, 1f, 1f);
 
-        // scanlines
-        int sl = 0x0C000000;
+        int sl = 0x08000000;
         for (int y = (int) ((now / 60) % 4); y < h; y += 4) g.fill(0, y, w, y + 1, sl);
     }
 

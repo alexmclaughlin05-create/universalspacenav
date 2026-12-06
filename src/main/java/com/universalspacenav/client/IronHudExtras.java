@@ -77,6 +77,7 @@ final class IronHudExtras {
 
     private static final Deque<Msg> MSGS = new ArrayDeque<>();
     private static final Map<String, Long> SAID = new HashMap<>();
+    private static final Deque<Msg> LOG = new ArrayDeque<>();
 
     // trigger memory
     private static boolean hadHostile;
@@ -148,6 +149,7 @@ final class IronHudExtras {
         if (wearingNow && !wasWearing) {
             bootStart = now;
             MSGS.clear();
+            LOG.clear();
             if (UsnConfig.CLIENT.ironHudJarvis.get()) {
                 say("boot", "All systems operational, " + call() + ".", 0L, now + 2500L);
             }
@@ -170,7 +172,8 @@ final class IronHudExtras {
             lastSlow = t;
             slowScans(p, level);
         }
-        if (mode == Mode.MINING && !(t - lastOre < 10 && lastOre != Long.MIN_VALUE && t >= lastOre)) {
+        int oreEvery = mode == Mode.MINING ? 10 : 40;
+        if (!(t - lastOre < oreEvery && lastOre != Long.MIN_VALUE && t >= lastOre)) {
             lastOre = t;
             oreScan(p, level);
         }
@@ -293,6 +296,8 @@ final class IronHudExtras {
         SAID.put(key, now);
         MSGS.addLast(new Msg(text, now));
         while (MSGS.size() > 3) MSGS.removeFirst();
+        LOG.addLast(new Msg(text, now));
+        while (LOG.size() > 6) LOG.removeFirst();
     }
 
     private static void triggers(LocalPlayer p, ClientLevel level, long now, Mode mode, float energy,
@@ -358,7 +363,23 @@ final class IronHudExtras {
         return sb.toString();
     }
 
-    private static int integrity(ItemStack st) {
+    static double speed() { return speed; }
+    static double hSpeed() { return hSpeed; }
+    static double vSpeed() { return vSpeed; }
+    static int agl() { return agl; }
+    static int oreCount() { return oreCount; }
+    static int oreNearest() { return oreNearest; }
+    static float roll() { return roll; }
+    static long bootStart() { return bootStart; }
+
+    /** Assistant log lines (oldest first) as {text, ageMillis}. */
+    static java.util.List<String[]> log(long now) {
+        java.util.List<String[]> out = new java.util.ArrayList<>();
+        for (Msg m : LOG) out.add(new String[]{m.text, String.valueOf(now - m.born)});
+        return out;
+    }
+
+    static int integrity(ItemStack st) {
         if (st.isEmpty()) return -1;
         if (!st.isDamageableItem() || st.getMaxDamage() <= 0) return 100;
         return Math.round(100.0F * (st.getMaxDamage() - st.getDamageValue()) / st.getMaxDamage());
@@ -524,7 +545,7 @@ final class IronHudExtras {
 
     // ------------------------------------------------------------------ drawing: warnings + assistant
 
-    static void renderWarnings(GuiGraphics g, Font font, int w, long now, LocalPlayer p, float energy, Mode mode) {
+    static java.util.List<String> warningList(LocalPlayer p, float energy, Mode mode) {
         java.util.List<String> list = new java.util.ArrayList<>();
         if (projEta >= 0.0F) {
             list.add(String.format(Locale.ROOT, "INCOMING %s  %.1fs", projName, projEta));
@@ -552,6 +573,11 @@ final class IronHudExtras {
                 && ClientState.reserve * 5 < ClientState.reserveMax) {
             list.add("OXYGEN LOW");
         }
+        return list;
+    }
+
+    static void renderWarnings(GuiGraphics g, Font font, int w, long now, LocalPlayer p, float energy, Mode mode) {
+        java.util.List<String> list = warningList(p, energy, mode);
         if (list.isEmpty()) return;
         float flash = 0.55F + 0.45F * Mth.sin(now * 0.012F);
         int cx = w / 2;

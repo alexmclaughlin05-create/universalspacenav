@@ -140,6 +140,10 @@ public final class UsnConfig {
         }
     }
 
+    public record Panel(ModConfigSpec.IntValue x, ModConfigSpec.IntValue y, ModConfigSpec.DoubleValue scale,
+            ModConfigSpec.DoubleValue alpha) {
+    }
+
     public static final class Client {
         public final ModConfigSpec.BooleanValue hudEnabled;
         public final ModConfigSpec.BooleanValue hudAlwaysVisible;
@@ -182,6 +186,20 @@ public final class UsnConfig {
         public final ModConfigSpec.BooleanValue modStatus;
         public final ModConfigSpec.BooleanValue modWaypoints;
         public final ModConfigSpec.BooleanValue modDamageDirection;
+        public final ModConfigSpec.BooleanValue helmetBorder;
+        public final ModConfigSpec.IntValue borderColor;
+        public final ModConfigSpec.IntValue colorCombat;
+        public final ModConfigSpec.IntValue colorSpace;
+        public final ModConfigSpec.IntValue colorUnderwater;
+        public final ModConfigSpec.BooleanValue modReactor;
+        public final ModConfigSpec.BooleanValue modEnvironment;
+        public final ModConfigSpec.BooleanValue modScanner;
+        public final ModConfigSpec.BooleanValue modWeapons;
+        public final ModConfigSpec.BooleanValue modTarget;
+        public final ModConfigSpec.BooleanValue modInfo;
+        public final ModConfigSpec.BooleanValue modJarvis;
+        public final ModConfigSpec.BooleanValue modReticle;
+        public final java.util.Map<String, Panel> panels = new java.util.LinkedHashMap<>();
         public final ModConfigSpec.IntValue radarX;
         public final ModConfigSpec.IntValue radarY;
         public final ModConfigSpec.IntValue leftX;
@@ -214,7 +232,21 @@ public final class UsnConfig {
                     .defineInRange("flightSpeed", 0.55D, 0.1D, 3.0D);
             ironFlightLean = b.comment("Tilt your body into the flight direction and show thruster flames.")
                     .define("flightLean", true);
+            helmetBorder = b.comment("Draw the Iron Man helmet border around the screen.").define("helmetBorder", true);
+            borderColor = b.comment("Helmet border colour as a 24-bit number (default red = 13115434).")
+                    .defineInRange("borderColor", 0xC8202A, 0, 0xFFFFFF);
+            colorCombat = b.comment("HUD colour in combat mode (default orange-red).").defineInRange("colorCombat", 0xFF5A2E, 0, 0xFFFFFF);
+            colorSpace = b.comment("HUD colour in space mode (default purple).").defineInRange("colorSpace", 0xB05CFF, 0, 0xFFFFFF);
+            colorUnderwater = b.comment("HUD colour underwater (default teal).").defineInRange("colorUnderwater", 0x20D6C8, 0, 0xFFFFFF);
             b.push("modules");
+            modReactor = b.comment("Arc reactor, energy bars and altitude/speed/integrity/flight time (bottom centre).").define("reactor", true);
+            modEnvironment = b.comment("Environment readout (bottom left).").define("environment", true);
+            modScanner = b.comment("Scanner counts (bottom right).").define("scanner", true);
+            modWeapons = b.comment("Weapon systems list (right).").define("weapons", true);
+            modTarget = b.comment("Target lock panel (right).").define("targetLock", true);
+            modInfo = b.comment("Dimension, time, weather and coordinates (top right).").define("info", true);
+            modJarvis = b.comment("Assistant panel with arc reactor icon and log (top left).").define("jarvis", true);
+            modReticle = b.comment("Corner brackets around the centre of the view (the middle stays clear).").define("reticle", true);
             modRadar = b.comment("Radar disc (bottom left).").define("radar", true);
             modDiagnostics = b.comment("Suit name, armor integrity and mode readouts (top left).").define("diagnostics", true);
             modSidePanel = b.comment("Threat list, target lock and survey (top right).").define("sidePanel", true);
@@ -225,6 +257,19 @@ public final class UsnConfig {
             modStatus = b.comment("Energy bar, altitude, speed, integrity and coordinates (bottom centre).").define("status", true);
             modWaypoints = b.comment("Waypoint markers in the world and on the compass.").define("waypoints", true);
             modDamageDirection = b.comment("Red arc showing where damage came from.").define("damageDirection", true);
+            b.pop();
+            b.push("panels");
+            b.comment("Per panel: x / y pixel offsets, scale (size) and alpha (transparency).");
+            for (String id : new String[]{"jarvis", "compass", "info", "diagnostics", "radar", "terrain", "environment",
+                    "reactor", "weapons", "target", "scanner"}) {
+                b.push(id);
+                panels.put(id, new Panel(
+                        b.defineInRange("x", 0, -3000, 3000),
+                        b.defineInRange("y", 0, -3000, 3000),
+                        b.defineInRange("scale", 1.0D, 0.4D, 2.5D),
+                        b.defineInRange("alpha", 1.0D, 0.1D, 1.0D)));
+                b.pop();
+            }
             b.pop();
             b.push("positions");
             b.comment("Pixel offsets from each panel's default corner. Positive x moves right, positive y moves down.");

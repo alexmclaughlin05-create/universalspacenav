@@ -127,3 +127,9 @@
 - Scanner HUD restyle: helmet visor frame with glowing slits, edge darkening and scanlines, smoked-glass panels, amber headers, softer ice-white default colour.
 - Terrain scan rebuilt as a real 3D view (height grid drawn with a ray caster): hills hide what is behind them, height colours, range marks, contact pillars, scan sweep.
 - Free 360 degree flight for the Marvel Iron Man suits (config `flight360`, `flightSpeed`, `flightLean`): W flies where you look, S backs up, A/D strafe, release to hover; body leans into flight with thruster particles.
+
+## 0.1.37
+- Scanner HUD rebuilt to the Stark Industries visor layout: J.A.R.V.I.S. panel with arc reactor icon and live log, compass with mode pill, world info (dimension, time, weather, coordinates), suit diagnostics with real armor durability, circular radar with legend, terrain scan strip, environmental readout, big pulsing arc reactor with segmented energy bars and ALT/SPD/INTEGRITY/FLIGHT TIME, target lock, weapon systems (Marvel weapons and the Arsenal addon when installed), scanner counts.
+- Everything is drawn per panel, scales with the window and GUI scale, keeps the middle of the view and the vanilla hotbar/health/hunger clear.
+- Config: per-panel x/y/scale/alpha, module toggles, helmet border on/off + colour, colours for combat, space and underwater.
+- Smooth bars, mode colour/label transitions, panels slide in during the helmet start-up, animated warnings.

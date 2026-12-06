@@ -80,31 +80,18 @@ final class IronHudTerrain {
     }
 
     /** Height colour ramp: deep teal -> ice -> amber, relative to the player's feet. */
-    private static int ramp(float rel) {
+    private static int ramp(float rel, int col) {
         float f = Mth.clamp((rel + 10f) / 30f, 0f, 1f);
-        if (f < 0.4f) return mix(0x0E6577, 0x6FD3E0, f / 0.4f);
-        return mix(0x6FD3E0, 0xFFB347, (f - 0.4f) / 0.6f);
+        if (f < 0.5f) return mix(mix(col, 0x000000, 0.65f), col, f / 0.5f);
+        return mix(col, 0xFFFFFF, (f - 0.5f) / 0.5f * 0.75f);
     }
 
-    static void render(Minecraft mc, GuiGraphics g, Font font, int col, LocalPlayer p, ClientLevel level) {
-        float s = UsnConfig.CLIENT.ironHudScale.get().floatValue();
+    /** Draws the 3D scan into a PW x PH box at the current pose origin (the caller draws any frame). */
+    static void render(Minecraft mc, GuiGraphics g, Font font, int col, LocalPlayer p, ClientLevel level, int PW, int PH) {
         refresh(p, level);
-
-        final int PW = 214, PH = 136;
-        final int VX = 6, VY = 20, VW = PW - 12, VH = PH - 26;
-        int w = g.guiWidth();
-        int h = g.guiHeight();
+        final int VX = 0, VY = 0, VW = PW, VH = PH;
         long now = net.minecraft.Util.getMillis();
-
-        g.pose().pushPose();
-        g.pose().translate(w - 18 - PW * s + UsnConfig.CLIENT.terrainX.get(),
-                h - 18 - PH * s + UsnConfig.CLIENT.terrainY.get(), 0);
-        g.pose().scale(s, s, 1);
-
-        IronHudStyle.glass(g, 0, 0, PW, PH, col);
-        IronHudStyle.title(g, font, "3D TERRAIN SCAN", 8, 6, col);
-        IronHud.textRight(g, font, "ALT " + (int) p.getY() + "  RNG " + R + "m", PW - 8, 6, IronHud.argb(col, 200));
-        g.fill(VX, VY, VX + VW, VY + VH, 0xB0020509);
+        g.fill(VX, VY, VX + VW, VY + VH, 0x90020509);
 
         double camY = p.getY() + 6.5D;
         double yaw = Math.toRadians(p.getYRot());
@@ -142,7 +129,7 @@ final class IronHudTerrain {
                     if (ys < ytop) {
                         int y0 = Math.max(ys, VY);
                         float fog = (float) (d / R);
-                        int base = T[i] == 2 ? 0x2E7BFF : ramp(rel);
+                        int base = T[i] == 2 ? 0x2E7BFF : ramp(rel, col);
                         if (((ix + iz) & 1) == 0) base = mix(base, 0x000000, 0.16f);
                         int topC = mix(base, 0x02060A, fog * 0.75f);
                         int lowC = mix(base, 0x02060A, Math.min(1f, fog * 0.75f + 0.55f));
@@ -200,6 +187,5 @@ final class IronHudTerrain {
         int hdgDeg = ((int) Math.floor(p.getYRot() + 180f) % 360 + 360) % 360;
         String hdg = String.format("HDG %03d", hdgDeg);
         IronHud.text(g, font, hdg, VX + 3, bottom - 10, IronHud.argb(IronHudStyle.AMBER, 230));
-        g.pose().popPose();
     }
 }

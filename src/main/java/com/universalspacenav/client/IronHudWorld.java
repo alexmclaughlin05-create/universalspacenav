@@ -424,6 +424,10 @@ final class IronHudWorld {
     }
 
     /** Label/value rows for the left panel: the tracked waypoint and home. */
+    static int count(ClientLevel level) {
+        return here(level).size();
+    }
+
     static List<String[]> rows(LocalPlayer p, ClientLevel level, double hSpeed) {
         List<String[]> rows = new ArrayList<>();
         for (Wp w : here(level)) {
