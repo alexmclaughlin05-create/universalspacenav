@@ -730,8 +730,8 @@ final class StarkHud {
             String name = id.getPath().replace('_', ' ');
             name = Character.toUpperCase(name.charAt(0)) + name.substring(1);
             boolean held = p.getMainHandItem() == st;
-            boolean cd = p.getCooldowns().isOnCooldown(st);
-            String state = cd ? "CD " + Math.round(p.getCooldowns().getCooldownPercent(st, 0f) * 100f) + "%" : held ? "EQUIPPED" : "READY";
+            boolean cd = p.getCooldowns().isOnCooldown(st.getItem());
+            String state = cd ? "CD " + Math.round(p.getCooldowns().getCooldownPercent(st.getItem(), 0f) * 100f) + "%" : held ? "EQUIPPED" : "READY";
             y = weaponRow(g, f, col, y, name, state, !cd, held);
             rows++;
         }
