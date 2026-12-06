@@ -166,3 +166,6 @@
 
 ## 0.1.45
 - The suit abilities wheel (Z) only opens when Advanced Arsenal is not installed; with it, those abilities are on the Arsenal weapon wheel.
+
+## 0.1.46
+- Flight now uses an aircraft-style model like Create Lanterns' ring: W is throttle with momentum, heading turns towards your view, diving builds speed, S brakes, release W to hover; jump/sneak are vertical thrusters.

@@ -22,6 +22,8 @@ public final class IronFlight {
     private static float lean, leanPrev;
     private static float bank, bankPrev;
     private static Vec3 vel = Vec3.ZERO;
+    private static Vec3 heading;
+    private static double throttle;
 
     private IronFlight() {
     }
@@ -60,6 +62,8 @@ public final class IronFlight {
             lean *= 0.7F;
             bank *= 0.7F;
             vel = Vec3.ZERO;
+            throttle = 0.0D;
+            heading = null;
             return;
         }
         var cfg = UsnConfig.CLIENT;
@@ -67,19 +71,37 @@ public final class IronFlight {
         if (p.isSprinting()) speed *= 1.8D;
 
         if (cfg.ironFlight360.get() && mc.screen == null) {
+            // Aircraft-style flight (the way Create Lanterns' ring flies): W is throttle, you steer by looking, the
+            // heading turns towards your view at a limited rate, diving builds speed, climbing costs a little,
+            // letting go of W slows you to a hover and S brakes. Jump / sneak are vertical thrusters.
             Vec3 look = p.getLookAngle();
             Vec3 right = look.cross(new Vec3(0.0D, 1.0D, 0.0D));
             right = right.lengthSqr() < 1.0E-6D ? Vec3.ZERO : right.normalize();
             float fwd = p.input.forwardImpulse;
             float side = p.input.leftImpulse;
+            double top = speed * 1.8D;
+            if (heading == null || heading.lengthSqr() < 0.5D) heading = look;
+            if (fwd > 0.0F) {
+                throttle += (top - throttle) * 0.075D;
+            } else if (fwd < 0.0F) {
+                throttle = Math.max(0.0D, throttle - 0.05D - throttle * 0.09D);
+            } else {
+                throttle *= 0.91D;
+                if (throttle < 0.02D) throttle = 0.0D;
+            }
+            double turn = Mth.clamp(0.36D - throttle * 0.28D, 0.10D, 0.36D);
+            if (fwd >= 0.0F && throttle > 0.0D) heading = heading.lerp(look, turn).normalize();
+            else if (throttle <= 0.0D) heading = look;
+            throttle += -heading.y * 0.014D;
+            throttle = Mth.clamp(throttle, 0.0D, top * 1.35D);
             double vy = (p.input.jumping ? 1.0D : 0.0D) - (p.input.shiftKeyDown ? 1.0D : 0.0D);
-            // forward/back/strafe follow where you look; jump and sneak climb and dive at the same speed
-            Vec3 want = look.scale(fwd).add(right.scale(-side)).add(0.0D, vy, 0.0D);
-            Vec3 target = want.lengthSqr() > 1.0E-4D ? want.normalize().scale(speed) : Vec3.ZERO;
-            Vec3 cur = p.getDeltaMovement();
-            vel = cur.lerp(target, target == Vec3.ZERO ? 0.14D : 0.22D);
+            Vec3 want = heading.scale(throttle).add(right.scale(-side * Math.min(0.32D, top * 0.35D)))
+                    .add(0.0D, vy * Math.max(0.4D, top * 0.6D), 0.0D);
+            vel = p.getDeltaMovement().lerp(want, 0.55D);
             p.setDeltaMovement(vel);
             p.fallDistance = 0.0F;
+        } else {
+            throttle = 0.0D;
         }
 
         Vec3 v = p.getDeltaMovement();
