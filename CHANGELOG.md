@@ -208,3 +208,6 @@
 
 ## 0.1.56
 - Join protection (server side, config joinProtection / joinProtectionSeconds): a player who joins, respawns or changes dimension cannot be hurt until they first move sideways, turn the camera or attack (or after 90 s). Void and /kill still work.
+
+## 0.1.57
+- Lag protection (config lagProtection): after a server tick over 0.5 s everyone is safe from damage for 5 seconds; a player with ping over 1.5 s is safe while it lasts.

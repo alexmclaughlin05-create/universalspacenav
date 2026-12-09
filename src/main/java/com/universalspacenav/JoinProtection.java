@@ -38,6 +38,21 @@ public final class JoinProtection {
 
     private static final Map<UUID, State> ACTIVE = new HashMap<>();
     private static long tick;
+    private static long tickStartNs;
+    private static long graceUntil;
+
+    private static boolean lagOn() {
+        try {
+            return UsnConfig.COMMON.lagProtection.get();
+        } catch (Throwable t) {
+            return true;
+        }
+    }
+
+    @SubscribeEvent
+    public static void onTickPre(ServerTickEvent.Pre e) {
+        tickStartNs = System.nanoTime();
+    }
 
     private JoinProtection() {
     }
@@ -77,10 +92,14 @@ public final class JoinProtection {
 
     @SubscribeEvent(priority = EventPriority.HIGHEST)
     public static void onDamage(LivingIncomingDamageEvent e) {
-        if (ACTIVE.isEmpty() || !(e.getEntity() instanceof ServerPlayer p)) return;
-        if (!ACTIVE.containsKey(p.getUUID())) return;
+        if (!(e.getEntity() instanceof ServerPlayer p)) return;
         if (e.getSource().is(DamageTypeTags.BYPASSES_INVULNERABILITY)) return;
-        e.setCanceled(true);
+        boolean safe = ACTIVE.containsKey(p.getUUID());
+        if (!safe && lagOn()) {
+            safe = tick < graceUntil;
+            if (!safe && p.connection != null && p.connection.latency() > 1500) safe = true;
+        }
+        if (safe) e.setCanceled(true);
     }
 
     @SubscribeEvent
@@ -97,6 +116,7 @@ public final class JoinProtection {
     @SubscribeEvent
     public static void onTick(ServerTickEvent.Post e) {
         tick++;
+        if (tickStartNs != 0L && (System.nanoTime() - tickStartNs) > 500_000_000L) graceUntil = tick + 100;
         if (ACTIVE.isEmpty() || tick % 5 != 0) return;
         long max = 20L * UsnConfig.COMMON.joinProtectionSeconds.get();
         Iterator<Map.Entry<UUID, State>> it = ACTIVE.entrySet().iterator();

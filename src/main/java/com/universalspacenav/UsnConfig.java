@@ -35,6 +35,7 @@ public final class UsnConfig {
         public final ModConfigSpec.BooleanValue debug;
         public final ModConfigSpec.BooleanValue joinProtection;
         public final ModConfigSpec.IntValue joinProtectionSeconds;
+        public final ModConfigSpec.BooleanValue lagProtection;
 
         public final ModConfigSpec.BooleanValue vilt;
         public final ModConfigSpec.IntValue viltReserveSeconds;
@@ -98,6 +99,8 @@ public final class UsnConfig {
             debug = b.comment("Log extra information.").define("debug", false);
             joinProtection = b.comment("Players cannot take damage after joining (or changing dimension) until they first move or look around, so nobody is killed while still loading.")
                     .define("joinProtection", true);
+            lagProtection = b.comment("After the server stalls for over half a second, everyone is safe from damage for 5 seconds; a player whose connection ping is over 1.5 s is also safe.")
+                    .define("lagProtection", true);
             joinProtectionSeconds = b.comment("Longest a player stays protected without moving, in seconds.")
                     .defineInRange("joinProtectionSeconds", 90, 5, 600);
 
