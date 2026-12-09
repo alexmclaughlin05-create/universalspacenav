@@ -211,3 +211,6 @@
 
 ## 0.1.57
 - Lag protection (config lagProtection): after a server tick over 0.5 s everyone is safe from damage for 5 seconds; a player with ping over 1.5 s is safe while it lasts.
+
+## 0.1.58
+- Lag protection lasts 15 s after a stall over 5 s (5 s after a stall over 0.5 s).

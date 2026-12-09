@@ -116,7 +116,10 @@ public final class JoinProtection {
     @SubscribeEvent
     public static void onTick(ServerTickEvent.Post e) {
         tick++;
-        if (tickStartNs != 0L && (System.nanoTime() - tickStartNs) > 500_000_000L) graceUntil = tick + 100;
+        if (tickStartNs != 0L) {
+            long took = System.nanoTime() - tickStartNs;
+            if (took > 500_000_000L) graceUntil = tick + (took > 5_000_000_000L ? 300 : 100);
+        }
         if (ACTIVE.isEmpty() || tick % 5 != 0) return;
         long max = 20L * UsnConfig.COMMON.joinProtectionSeconds.get();
         Iterator<Map.Entry<UUID, State>> it = ACTIVE.entrySet().iterator();
