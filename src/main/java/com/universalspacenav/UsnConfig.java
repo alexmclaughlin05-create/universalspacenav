@@ -33,6 +33,8 @@ public final class UsnConfig {
         public final ModConfigSpec.BooleanValue bypassArcanaForRockets;
         public final ModConfigSpec.BooleanValue respectLanternsAdditions;
         public final ModConfigSpec.BooleanValue debug;
+        public final ModConfigSpec.BooleanValue joinProtection;
+        public final ModConfigSpec.IntValue joinProtectionSeconds;
 
         public final ModConfigSpec.BooleanValue vilt;
         public final ModConfigSpec.IntValue viltReserveSeconds;
@@ -94,6 +96,10 @@ public final class UsnConfig {
             b.pop();
 
             debug = b.comment("Log extra information.").define("debug", false);
+            joinProtection = b.comment("Players cannot take damage after joining (or changing dimension) until they first move or look around, so nobody is killed while still loading.")
+                    .define("joinProtection", true);
+            joinProtectionSeconds = b.comment("Longest a player stays protected without moving, in seconds.")
+                    .defineInRange("joinProtectionSeconds", 90, 5, 600);
 
             b.comment("Space protection. Each integration is independent. None of these ever apply to a player who is already protected by something else.").push("protection");
             b.push("viltrumite");

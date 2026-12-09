@@ -205,3 +205,6 @@
 
 ## 0.1.55
 - New config flightVerticalSpeed (default 3.0): faster climbing and descending with Space/Shift, also stronger climb while moving.
+
+## 0.1.56
+- Join protection (server side, config joinProtection / joinProtectionSeconds): a player who joins, respawns or changes dimension cannot be hurt until they first move sideways, turn the camera or attack (or after 90 s). Void and /kill still work.
