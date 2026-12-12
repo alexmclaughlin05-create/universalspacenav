@@ -217,3 +217,6 @@
 
 ## 0.1.59
 - Join protection now ignores up to 2 blocks of movement and camera turns (login input); attacking still ends it, and the 90 s limit still applies.
+
+## 0.1.60
+- Lag protection also covers sustained low server speed: if the server averages worse than 10 ticks per second over about 2 s, everyone stays safe from damage until it recovers (plus 1 s).

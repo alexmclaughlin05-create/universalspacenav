@@ -40,6 +40,10 @@ public final class JoinProtection {
     private static long tick;
     private static long tickStartNs;
     private static long graceUntil;
+    // rolling record of the last 40 server ticks (about 2 seconds): how long each one took, in ns
+    private static final long[] RECENT = new long[40];
+    private static int recentAt;
+    private static int recentN;
 
     private static boolean lagOn() {
         try {
@@ -119,6 +123,15 @@ public final class JoinProtection {
         if (tickStartNs != 0L) {
             long took = System.nanoTime() - tickStartNs;
             if (took > 500_000_000L) graceUntil = tick + (took > 5_000_000_000L ? 300 : 100);
+            RECENT[recentAt] = took;
+            recentAt = (recentAt + 1) % RECENT.length;
+            if (recentN < RECENT.length) recentN++;
+            // sustained low frame rate: the average over the last ~2 s is worse than 10 ticks per second
+            if (recentN == RECENT.length && lagOn()) {
+                long sum = 0;
+                for (long v : RECENT) sum += v;
+                if (sum / RECENT.length > 100_000_000L) graceUntil = Math.max(graceUntil, tick + 20);
+            }
         }
         if (ACTIVE.isEmpty() || tick % 5 != 0) return;
         long max = 20L * UsnConfig.COMMON.joinProtectionSeconds.get();
