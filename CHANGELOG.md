@@ -214,3 +214,6 @@
 
 ## 0.1.58
 - Lag protection lasts 15 s after a stall over 5 s (5 s after a stall over 0.5 s).
+
+## 0.1.59
+- Join protection now ignores up to 2 blocks of movement and camera turns (login input); attacking still ends it, and the 90 s limit still applies.

@@ -132,10 +132,9 @@ public final class JoinProtection {
             }
             State s = en.getValue();
             double dx = p.getX() - s.x, dz = p.getZ() - s.z;
-            boolean moved = dx * dx + dz * dz > 0.64D;
-            boolean looked = Math.abs(net.minecraft.util.Mth.wrapDegrees(p.getYRot() - s.yaw)) > 1.0F
-                    || Math.abs(p.getXRot() - s.pitch) > 1.0F;
-            if (moved || looked || tick - s.start > max) {
+            // a block or two of drift and camera turns are ignored (login input); only real walking ends it
+            boolean moved = dx * dx + dz * dz > 4.0D;
+            if (moved || tick - s.start > max) {
                 it.remove();
                 p.displayClientMessage(Component.literal("Join protection ended"), true);
             }
