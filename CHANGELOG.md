@@ -220,3 +220,7 @@
 
 ## 0.1.60
 - Lag protection also covers sustained low server speed: if the server averages worse than 10 ticks per second over about 2 s, everyone stays safe from damage until it recovers (plus 1 s).
+
+## 0.1.61
+- Each player's own client now reports its frame rate when it stays under 15 fps for 2 s (at most once a second). The server holds off damage for that player for 2 s after each report, capped at 30 reports a minute.
+- New network message: ClientLagPayload (client to server). Clients without this version send nothing and get no protection from it.

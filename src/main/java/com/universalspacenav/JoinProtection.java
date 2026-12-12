@@ -40,6 +40,10 @@ public final class JoinProtection {
     private static long tick;
     private static long tickStartNs;
     private static long graceUntil;
+    // players whose own client reported a low frame rate: protected until this tick
+    private static final Map<UUID, Long> CLIENT_LOW = new HashMap<>();
+    // per player: {window start tick, reports in this window}; at most 30 reports a minute (a cap, not a secret)
+    private static final Map<UUID, long[]> REPORTS = new HashMap<>();
     // rolling record of the last 40 server ticks (about 2 seconds): how long each one took, in ns
     private static final long[] RECENT = new long[40];
     private static int recentAt;
@@ -89,9 +93,25 @@ public final class JoinProtection {
         if (e.getEntity() instanceof ServerPlayer p) start(p);
     }
 
+    /** Called when a player's client says its own frame rate is low. */
+    public static void reportClientFps(ServerPlayer p, int fps) {
+        if (!lagOn() || fps >= 15) return;
+        UUID id = p.getUUID();
+        long[] r = REPORTS.computeIfAbsent(id, k -> new long[] {tick, 0L});
+        if (tick - r[0] >= 1200L) {
+            r[0] = tick;
+            r[1] = 0L;
+        }
+        if (r[1] >= 30L) return;
+        r[1]++;
+        CLIENT_LOW.put(id, tick + 40L);
+    }
+
     @SubscribeEvent
     public static void onLogout(PlayerEvent.PlayerLoggedOutEvent e) {
         ACTIVE.remove(e.getEntity().getUUID());
+        CLIENT_LOW.remove(e.getEntity().getUUID());
+        REPORTS.remove(e.getEntity().getUUID());
     }
 
     @SubscribeEvent(priority = EventPriority.HIGHEST)
@@ -102,6 +122,7 @@ public final class JoinProtection {
         if (!safe && lagOn()) {
             safe = tick < graceUntil;
             if (!safe && p.connection != null && p.connection.latency() > 1500) safe = true;
+            if (!safe && tick < CLIENT_LOW.getOrDefault(p.getUUID(), 0L)) safe = true;
         }
         if (safe) e.setCanceled(true);
     }

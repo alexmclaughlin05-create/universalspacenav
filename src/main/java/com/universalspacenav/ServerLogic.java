@@ -1,6 +1,7 @@
 package com.universalspacenav;
 
 import com.universalspacenav.net.CycleModePayload;
+import com.universalspacenav.net.ClientLagPayload;
 import com.universalspacenav.net.SetModePayload;
 import com.universalspacenav.net.SyncModePayload;
 import com.universalspacenav.net.SyncProtectionPayload;
@@ -70,6 +71,10 @@ public final class ServerLogic {
                         com.universalspacenav.client.ClientState.suitEnergy = payload.suitEnergy();
                         com.universalspacenav.client.ClientState.exoStored = payload.exoStored();
                         com.universalspacenav.client.ClientState.exoCap = payload.exoCap();
+                    }));
+            r.playToServer(ClientLagPayload.TYPE, ClientLagPayload.CODEC, (payload, ctx) ->
+                    ctx.enqueueWork(() -> {
+                        if (ctx.player() instanceof ServerPlayer sp) JoinProtection.reportClientFps(sp, payload.fps());
                     }));
             r.playToServer(CycleModePayload.TYPE, CycleModePayload.CODEC, (payload, ctx) ->
                     ctx.enqueueWork(() -> {
