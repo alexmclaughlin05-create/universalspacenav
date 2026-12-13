@@ -232,3 +232,6 @@
 ## 0.1.63
 - Fix: Just Enough Stuff rolls every loot table when a player joins (for its JEI loot pages). Those preview rolls went through Stellar Gauntlet's stone filter and marked all six stones found before anyone played, so no stone could ever drop. Preview rolls no longer mark stones; real finds are unchanged.
 - New operator command /usnstones status (shows which stones are marked found) and /usnstones reset (clears the record, e.g. on a server already affected).
+
+## 0.1.64
+- Fix: using Stellar Gauntlet's Spiritual Passage (Spectral effect) kicked the player with "Internal server error". Stellar Gauntlet stores the effect with its own holder type, which cannot be saved; Relics saves effects on every change. USN now saves such effects through the registry's own entry. Also fixes the same failure when a player with the effect is saved.

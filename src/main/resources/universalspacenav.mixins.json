@@ -8,7 +8,8 @@
     "ArcanaSpaceEnvironmentMixin",
     "ViltrumiteNativeTriggerMixin",
     "JeiStuffMapSearchMixin",
-    "StellarStoneWatchMixin"
+    "StellarStoneWatchMixin",
+    "MobEffectSaveFixMixin"
   ],
   "injectors": {
     "defaultRequire": 0
