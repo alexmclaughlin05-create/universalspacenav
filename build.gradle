@@ -3,7 +3,7 @@ plugins {
     id 'net.neoforged.moddev' version '2.0.78'
 }
 
-version = '0.1.61'
+version = '0.1.62'
 group = 'com.universalspacenav'
 
 base {

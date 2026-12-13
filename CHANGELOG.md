@@ -224,3 +224,7 @@
 ## 0.1.61
 - Each player's own client now reports its frame rate when it stays under 15 fps for 2 s (at most once a second). The server holds off damage for that player for 2 s after each report, capped at 30 reports a minute.
 - New network message: ClientLagPayload (client to server). Clients without this version send nothing and get no protection from it.
+
+## 0.1.62
+- Stellar Gauntlet compatibility: logs every change to the world's stone "found" record with the cause, what the stone loot filter receives and returns, and where dropped stones go (lines start with "[USN StoneWatch]").
+- If another mod removes the Cosmic Herald's stone from its drops after the stone was already counted, the stone is dropped anyway (unless a nearby player already has it). Never creates a duplicate.
