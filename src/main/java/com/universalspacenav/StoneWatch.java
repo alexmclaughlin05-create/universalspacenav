@@ -7,7 +7,9 @@ import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import net.minecraft.commands.Commands;
 import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
@@ -20,6 +22,7 @@ import net.minecraft.world.item.ItemStack;
 import net.neoforged.bus.api.EventPriority;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
+import net.neoforged.neoforge.event.RegisterCommandsEvent;
 import net.neoforged.neoforge.event.entity.EntityJoinLevelEvent;
 import net.neoforged.neoforge.event.entity.EntityLeaveLevelEvent;
 import net.neoforged.neoforge.event.entity.living.LivingDropsEvent;
@@ -93,6 +96,33 @@ public final class StoneWatch {
         return b.toString();
     }
 
+    private static final String[] PREVIEW_PACKAGES = {"cy.jdkdigital.jeistuff."};
+    private static int blocked;
+
+    /** True while a loot-preview mod (not real play) is rolling loot tables on this thread. */
+    static boolean inPreview() {
+        try {
+            return StackWalker.getInstance().walk(s -> s.anyMatch(f -> {
+                String c = f.getClassName();
+                for (String p : PREVIEW_PACKAGES) if (c.startsWith(p)) return true;
+                return false;
+            }));
+        } catch (Throwable t) {
+            return false;
+        }
+    }
+
+    /** Called from the mixin before Stellar Gauntlet marks a stone found. True = skip it. */
+    public static boolean blockMark(MinecraftServer server, Object stone) {
+        if (!inPreview()) return false;
+        blocked++;
+        if (blocked <= 6 || blocked % 100 == 0) {
+            LOG.info(P + "blocked a JEI loot preview from marking " + stone + " found (mask stays " + mask(server)
+                    + ", blocked so far: " + blocked + ")");
+        }
+        return true;
+    }
+
     /** Called from the mixin before Stellar Gauntlet changes its found mask. */
     public static void onMaskChange(String what, MinecraftServer server, Object stone) {
         try {
@@ -109,10 +139,52 @@ public final class StoneWatch {
             if (list != null) for (ItemStack s : list) if (isStone(s)) hasStone = true;
             if (!herald && !hasStone && "out".equals(dir)) return;
             if (!herald && !hasStone) return;
-            LOG.info(P + "filter " + dir + " table=" + table + " mask=" + mask(server) + " items=" + items(list)
-                    + ("in".equals(dir) ? stack() : ""));
+            if (inPreview()) return; // JEI preview rolls: not real loot, skip the noise
+            LOG.info(P + "filter " + dir + " table=" + table + " mask=" + mask(server) + " items=" + items(list));
         } catch (Throwable ignored) {
         }
+    }
+
+    /** Names of the stones set in a mask, using Stellar Gauntlet's own stone list and bits. */
+    private static String names(MinecraftServer server) {
+        try {
+            int m = Integer.parseInt(mask(server));
+            Class<?> c = Class.forName("com.stellargauntlet.item.StellarStone");
+            Method bit = c.getMethod("mask");
+            StringBuilder b = new StringBuilder();
+            for (Object s : c.getEnumConstants()) {
+                if ((m & (Integer) bit.invoke(s)) != 0) b.append(b.length() > 0 ? ", " : "").append(s);
+            }
+            return m + (b.length() > 0 ? " (" + b + ")" : " (none)");
+        } catch (Throwable t) {
+            return mask(server);
+        }
+    }
+
+    /** /usnstones status | reset  (operators). reset clears the six-stone record so they can drop again. */
+    @SubscribeEvent
+    public static void onCommands(RegisterCommandsEvent e) {
+        e.getDispatcher().register(Commands.literal("usnstones").requires(s -> s.hasPermission(2))
+                .then(Commands.literal("status").executes(c -> {
+                    MinecraftServer server = c.getSource().getServer();
+                    c.getSource().sendSuccess(() -> Component.literal("Stellar stones marked found: " + names(server)),
+                            false);
+                    return 1;
+                }))
+                .then(Commands.literal("reset").executes(c -> {
+                    MinecraftServer server = c.getSource().getServer();
+                    try {
+                        Class.forName("com.stellargauntlet.world.UniqueStones")
+                                .getMethod("setFound", MinecraftServer.class, int.class).invoke(null, server, 0);
+                    } catch (Throwable t) {
+                        c.getSource().sendFailure(Component.literal("Stellar Gauntlet not found or changed: " + t));
+                        return 0;
+                    }
+                    LOG.info(P + c.getSource().getTextName() + " reset the stone record");
+                    c.getSource().sendSuccess(() -> Component.literal(
+                            "Stone record cleared. Stones held by players are re-counted when they next log in."), true);
+                    return 1;
+                })));
     }
 
     @SubscribeEvent

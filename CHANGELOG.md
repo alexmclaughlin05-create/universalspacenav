@@ -228,3 +228,7 @@
 ## 0.1.62
 - Stellar Gauntlet compatibility: logs every change to the world's stone "found" record with the cause, what the stone loot filter receives and returns, and where dropped stones go (lines start with "[USN StoneWatch]").
 - If another mod removes the Cosmic Herald's stone from its drops after the stone was already counted, the stone is dropped anyway (unless a nearby player already has it). Never creates a duplicate.
+
+## 0.1.63
+- Fix: Just Enough Stuff rolls every loot table when a player joins (for its JEI loot pages). Those preview rolls went through Stellar Gauntlet's stone filter and marked all six stones found before anyone played, so no stone could ever drop. Preview rolls no longer mark stones; real finds are unchanged.
+- New operator command /usnstones status (shows which stones are marked found) and /usnstones reset (clears the record, e.g. on a server already affected).

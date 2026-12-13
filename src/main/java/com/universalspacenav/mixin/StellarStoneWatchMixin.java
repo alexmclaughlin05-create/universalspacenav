@@ -14,17 +14,23 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
 /**
- * Diagnostics only: Stellar Gauntlet keeps a world-wide "found" mask so each of the six stones exists once.
- * Players report the mask filling up with no stones ever handed out. This logs every change to the mask with the
- * call stack that caused it, plus what the stone loot filter receives and returns, so the culprit shows in the log.
- * Nothing here changes Stellar Gauntlet's behaviour. If the mod is absent or changes, require=0 makes this inert.
+ * Stellar Gauntlet keeps a world-wide "found" mask so each of the six stones exists once. Just Enough Stuff rolls
+ * every loot table (with global loot modifiers) whenever a player joins, to build its JEI loot pages; those preview
+ * rolls went through Stellar Gauntlet's filter and marked all six stones found before anyone played.
+ * Fix: a markFound call that comes from Just Enough Stuff's loot preview is skipped. Real finds are unchanged.
+ * Also logs every change to the mask with its call stack. If either mod is absent or changes, require=0 makes this
+ * inert.
  */
 @Pseudo
 @Mixin(targets = "com.stellargauntlet.world.UniqueStones", remap = false)
 public abstract class StellarStoneWatchMixin {
     @Inject(method = "markFound(Lnet/minecraft/server/MinecraftServer;Lcom/stellargauntlet/item/StellarStone;)V",
-            at = @At("HEAD"), remap = false, require = 0)
+            at = @At("HEAD"), cancellable = true, remap = false, require = 0)
     private static void usn$markFound(MinecraftServer server, @Coerce Object stone, CallbackInfo ci) {
+        if (StoneWatch.blockMark(server, stone)) {
+            ci.cancel(); // a JEI loot preview roll, not a real find
+            return;
+        }
         StoneWatch.onMaskChange("markFound", server, stone);
     }
 
